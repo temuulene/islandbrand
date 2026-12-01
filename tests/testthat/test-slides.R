@@ -88,7 +88,10 @@ test_that("many lines become small multiples, and say so", {
   local_font_off()
   trends <- islh_example_trends()
   lha <- trends[trends$level %in% c("LHA", "Island Health"), ]
-  expect_message(plot <- islh_trend_plot(lha), "its own small panel")
+  expect_message(
+    plot <- islh_trend_plot(lha, layout = "small_multiples"),
+    NA
+  )
   built <- ggplot2::ggplot_build(plot)
   expect_equal(nlevels(built$layout$layout$PANEL), 14L)
   # 14 panels: 5 columns, 3 rows.
@@ -112,6 +115,53 @@ test_that("many lines become small multiples, and say so", {
   values <- ggplot2::layer_data(plot, 5)
   expect_equal(nrow(values), 14L)
   expect_true("773.6" %in% values$label)
+})
+
+test_that("local health areas fall into one row per HSDA", {
+  skip_if_not_installed("patchwork")
+  local_font_off()
+  trends <- islh_example_trends()
+  lha <- trends[
+    trends$level %in% c("LHA", "Island Health", "British Columbia"),
+  ]
+  expect_message(
+    plot <- islh_trend_plot(lha, y_title = "Rate per 100,000"),
+    "one row per HSDA"
+  )
+  expect_s3_class(plot, "patchwork")
+  # A key, then South, Central and North.
+  expect_length(plot, 4L)
+  rows <- lapply(2:4, function(i) plot[[i]])
+  expect_equal(
+    vapply(
+      rows,
+      function(row) nlevels(row$layers[[1]]$data$.panel),
+      integer(1)
+    ),
+    c(4L, 6L, 4L)
+  )
+  expect_equal(
+    vapply(rows, function(row) row$labels$y, character(1)),
+    c("South\nIsland", "Central\nIsland", "North\nIsland")
+  )
+  # Every row shares one value axis.
+  limits <- lapply(rows, function(row) row$scales$get_scales("y")$limits)
+  expect_true(all(vapply(limits, identical, logical(1), limits[[1]])))
+  expect_equal(plot$patches$annotation$subtitle, "Rate per 100,000")
+  # Panels sort within their row.
+  central <- levels(rows[[2]]$layers[[1]]$data$.panel)
+  expect_equal(central[1], "Alberni/Clayoquot")
+
+  path <- withr::local_tempfile(fileext = ".png")
+  skip_if_not_installed("ragg")
+  expect_no_warning(islh_save_plot(path, plot, preset = "phs_wide", dpi = 40))
+
+  groups <- data.frame(
+    period = rep(1:2, 6),
+    area = rep(letters[1:6], each = 2),
+    value = 1
+  )
+  expect_error(islh_trend_plot(groups, layout = "hsda"), "local health area")
 })
 
 test_that("layout can be chosen, and lines refuse too many groups", {

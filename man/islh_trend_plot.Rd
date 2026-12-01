@@ -14,7 +14,7 @@ islh_trend_plot(
   upper = NULL,
   facet = NULL,
   format = c("rate", "percent", "count"),
-  layout = c("auto", "lines", "small_multiples"),
+  layout = c("auto", "lines", "small_multiples", "hsda"),
   max_lines = 5,
   sort = TRUE,
   zero = TRUE,
@@ -51,8 +51,8 @@ every panel.}
 \item{format}{\code{"rate"} for one decimal place, \code{"percent"} for proportions
 from 0 to 1 written as percentages, or \code{"count"} for whole numbers.}
 
-\item{layout}{\code{"auto"}, \code{"lines"} or \code{"small_multiples"}. See the layouts
-section.}
+\item{layout}{\code{"auto"}, \code{"lines"}, \code{"small_multiples"} or \code{"hsda"}. See
+the layouts section.}
 
 \item{max_lines}{Most lines in one panel, besides the comparators, from 1
 to 5. With \code{layout = "auto"}, more groups than this give small
@@ -72,7 +72,8 @@ takeaway.}
 \item{base_size}{Base font size in points, as for \code{\link[=theme_islh]{theme_islh()}}.}
 }
 \value{
-A ggplot object. Add layers and scales in the usual way.
+A ggplot object; add layers and scales in the usual way. With
+\code{layout = "hsda"}, a patchwork of one ggplot per HSDA.
 }
 \description{
 The standard trend figure for slides and reports: one line per area or
@@ -111,8 +112,16 @@ line end, panels share one value axis so they compare at a glance, and
 the caption explains the grey lines. With \code{sort = TRUE} the panels run
 from the highest latest value to the lowest.
 
-\code{"auto"}, the default, uses \code{"lines"} up to \code{max_lines} groups and
-\code{"small_multiples"} beyond.
+\code{"hsda"} arranges the small multiples of local health areas in one row per
+HSDA, each row on a light tint of its HSDA's colour family with the HSDA
+named at the left. A key above the rows names the lines and gives Island
+Health's and BC's latest values, and \code{y_title} is shown under the title.
+It needs the patchwork package, and returns a patchwork rather than a
+single ggplot: change its theme with \code{&}, as in \code{plot & theme(...)}.
+
+\code{"auto"}, the default, uses \code{"lines"} up to \code{max_lines} groups. Beyond
+that it uses \code{"hsda"} when every group is a local health area and
+patchwork is installed, and \code{"small_multiples"} otherwise.
 }
 
 \section{Data shape}{
@@ -152,11 +161,16 @@ islh_trend_plot(
   upper = upper
 )
 
-# All 14 local health areas: one small panel each, with Island Health.
+# All 14 local health areas: one small panel each, in a row per HSDA.
+lha <- trends[trends$level != "HSDA", ]
 islh_trend_plot(
-  trends[trends$level \%in\% c("LHA", "Island Health"), ],
-  title = "Rates rose in every local health area"
+  lha,
+  title = "Rates rose in every local health area",
+  y_title = "Rate per 100,000"
 )
+
+# The same areas in one grid, sorted by their latest rate.
+islh_trend_plot(lha, layout = "small_multiples")
 \dontshow{if (is.null(.islh_example_font)) rm("font", envir = getFromNamespace(".islh_state", "islandbrand")) else assign("font", .islh_example_font, envir = getFromNamespace(".islh_state", "islandbrand")); rm(.islh_example_font)}
 
 }
