@@ -84,26 +84,68 @@ test_that("islh_trend_plot() accepts short names and other column names", {
   expect_setequal(colours, c(islh_hex("grey", 45), hsda$line_colour[2]))
 })
 
-test_that("islh_trend_plot() splits many lines into panels and says so", {
+test_that("many lines become small multiples, and say so", {
   local_font_off()
   trends <- islh_example_trends()
   lha <- trends[trends$level %in% c("LHA", "Island Health"), ]
-  expect_message(plot <- islh_trend_plot(lha), "3 panels by health service")
+  expect_message(plot <- islh_trend_plot(lha), "its own small panel")
   built <- ggplot2::ggplot_build(plot)
-  expect_equal(nlevels(built$layout$layout$PANEL), 3L)
-  # Island Health is drawn in every panel.
-  islh_rows <- plot$data[plot$data$.group == "Island Health", ]
-  expect_equal(length(unique(islh_rows$.panel)), 3L)
+  expect_equal(nlevels(built$layout$layout$PANEL), 14L)
+  # 14 panels: 5 columns, 3 rows.
+  expect_equal(max(built$layout$layout$COL), 5L)
+  expect_equal(max(built$layout$layout$ROW), 3L)
+
+  # Panels run from the highest latest value to the lowest.
+  latest <- lha[lha$period == 2024 & lha$level == "LHA", ]
+  expected <- latest$area[order(-latest$value)]
+  expect_equal(levels(built$layout$layout$.panel), expected)
+
+  # Each panel has the 13 other areas in grey, Island Health as itself, and
+  # its own area in its colour.
+  context <- ggplot2::layer_data(plot, 1)
+  expect_equal(unique(context$colour), islh_hex("grey", 85))
+  expect_equal(length(unique(context$group[context$PANEL == 1])), 13L)
+  comps <- ggplot2::layer_data(plot, 2)
+  expect_equal(unique(comps$colour), islh_hex("blue", 20))
+  expect_match(plot$labels$caption, "Dark blue line: Island Health")
+
+  values <- ggplot2::layer_data(plot, 5)
+  expect_equal(nrow(values), 14L)
+  expect_true("773.6" %in% values$label)
+})
+
+test_that("layout can be chosen, and lines refuse too many groups", {
+  local_font_off()
+  data <- comparison_rows()
+  expect_error(
+    islh_trend_plot(data, layout = "small_multiples"),
+    "at least one group"
+  )
+  plot <- islh_trend_plot(
+    data,
+    comparators = "Island Health",
+    layout = "small_multiples"
+  )
+  expect_equal(levels(plot$layers[[1]]$data$.panel), "British Columbia")
+  expect_match(plot$labels$caption, "Dark blue line")
 
   groups <- data.frame(
     period = rep(1:3, 8),
     area = rep(paste("Group", 1:8), each = 3),
     value = 1:24
   )
-  expect_message(plot <- islh_trend_plot(groups), "2 panels")
-  expect_equal(
-    levels(plot$data$.panel),
-    c("Group 1 to Group 4", "Group 5 to Group 8")
+  expect_error(islh_trend_plot(groups, layout = "lines"), "too many")
+  plot <- islh_trend_plot(groups, layout = "small_multiples", sort = FALSE)
+  built <- ggplot2::ggplot_build(plot)
+  expect_equal(levels(built$layout$layout$.panel), paste("Group", 1:8))
+  expect_match(plot$labels$caption, "the other groups")
+
+  groups$set <- rep(c("a", "b"), each = 12)
+  plot <- islh_trend_plot(groups, facet = set)
+  expect_equal(nlevels(ggplot2::ggplot_build(plot)$layout$layout$PANEL), 2L)
+  expect_error(
+    islh_trend_plot(groups, facet = set, layout = "small_multiples"),
+    "one panel per group"
   )
 })
 

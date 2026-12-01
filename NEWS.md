@@ -7,8 +7,10 @@ update. Each takes one long table with `area`, `period`, `value`, `lower` and
 `upper` columns, and returns a ggplot.
 
 * `islh_trend_plot()` draws trend lines with Island Health and British
-  Columbia in fixed colours, names each line at its end with its latest
-  value, and splits more than five lines into panels, saying so.
+  Columbia in fixed colours and names each line at its end with its latest
+  value. With more than five lines it draws small multiples instead, saying
+  so: one panel per area, sorted by latest value, with the other areas in
+  grey for context.
 * `islh_bar_compare()` draws sorted bars by area with the comparators
   highlighted and each value written at the end of its bar.
 * `islh_age_sex_bars()`, `islh_season_plot()` and `islh_share_bars()` draw

@@ -120,9 +120,24 @@ islh_trend_plot(
 )
 ```
 
-More than five lines, not counting Island Health and BC, are split into
-panels, with a message saying so. Local health areas are split by HSDA. For a
-slide, one HSDA per figure often reads better.
+More than five lines, not counting Island Health and BC, cannot be told
+apart in one panel. The figure then becomes small multiples, with a message
+saying so: one small panel per area, sorted from the highest latest value to
+the lowest. Each panel draws its area in colour, Island Health and BC as they
+appear on every other slide, and the other areas as thin grey lines, so the
+reader sees where each area sits among the rest. The panels share one value
+axis, and the caption says what the grey lines are.
+
+```{r trend-lha, fig.width=13, fig.height=6, fig.alt="Fourteen small panels, one per local health area, sorted from Vancouver Island West at 773.6 per 100,000 to Saanich Peninsula at 384.8. Each panel shows its area in colour against thin grey lines for the other areas, a dark blue line for Island Health and a dashed grey line for British Columbia. Every area rose from 2015 to 2024."}
+islh_trend_plot(
+  trends[trends$level %in% c("LHA", "Island Health", "British Columbia"), ],
+  title = "Rates rose in every local health area",
+  y_title = "Rate per 100,000"
+)
+```
+
+Use `layout = "small_multiples"` or `layout = "lines"` to choose, and
+`facet` with `"lines"` to set panels yourself.
 
 Use `format = "percent"` for proportions from 0 to 1, and `format = "count"`
 for whole numbers.

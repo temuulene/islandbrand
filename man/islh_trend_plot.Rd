@@ -14,7 +14,9 @@ islh_trend_plot(
   upper = NULL,
   facet = NULL,
   format = c("rate", "percent", "count"),
+  layout = c("auto", "lines", "small_multiples"),
   max_lines = 5,
+  sort = TRUE,
   zero = TRUE,
   title = NULL,
   subtitle = NULL,
@@ -42,14 +44,23 @@ ignored. Use \code{character()} for none.}
 \item{lower, upper}{Optional confidence-limit columns, drawn as a light
 band around each line. Give both or neither.}
 
-\item{facet}{Optional column that sets the panels. Comparator rows with a
-missing value in it are drawn in every panel.}
+\item{facet}{Optional column that sets the panels of a \code{"lines"} figure,
+such as HSDA. Comparator rows with a missing value in it are drawn in
+every panel.}
 
 \item{format}{\code{"rate"} for one decimal place, \code{"percent"} for proportions
 from 0 to 1 written as percentages, or \code{"count"} for whole numbers.}
 
+\item{layout}{\code{"auto"}, \code{"lines"} or \code{"small_multiples"}. See the layouts
+section.}
+
 \item{max_lines}{Most lines in one panel, besides the comparators, from 1
-to 5.}
+to 5. With \code{layout = "auto"}, more groups than this give small
+multiples.}
+
+\item{sort}{In small multiples, order the panels from the highest latest
+value to the lowest. With \code{FALSE}, panels keep factor-level order or the
+order of the data.}
 
 \item{zero}{Start the value axis at zero.}
 
@@ -80,11 +91,30 @@ line's colour, darkened where needed to reach 4.5:1 on white. Labels that
 would overlap are moved apart, with a short leader to their line.
 \item Values are written with \code{\link[=islh_label_rate]{islh_label_rate()}} or \code{\link[=islh_label_pct]{islh_label_pct()}}, so the
 figure rounds the same way as every other slide.
-\item More than \code{max_lines} lines, not counting comparators, are split into
-panels, with the comparators in each, and a message says so. Local
-health areas are split by HSDA; other groups in order.
+\item More than \code{max_lines} lines, not counting comparators, cannot be told
+apart in one panel. With \code{layout = "auto"} the figure then becomes small
+multiples, and a message says so. See the layouts section.
 }
 }
+\section{Layouts}{
+
+
+\code{"lines"} draws every group in one panel, named at the line ends. It suits
+up to five groups besides the comparators, such as the three HSDAs with
+Island Health and BC.
+
+\code{"small_multiples"} gives each group its own small panel, such as one for
+each of the 14 local health areas. The group is drawn in its colour, the
+comparators as they are everywhere else, and every other group as a thin
+grey line for context. Each panel shows the group's latest value at its
+line end, panels share one value axis so they compare at a glance, and
+the caption explains the grey lines. With \code{sort = TRUE} the panels run
+from the highest latest value to the lowest.
+
+\code{"auto"}, the default, uses \code{"lines"} up to \code{max_lines} groups and
+\code{"small_multiples"} beyond.
+}
+
 \section{Data shape}{
 
 
@@ -122,8 +152,11 @@ islh_trend_plot(
   upper = upper
 )
 
-# All 14 local health areas: split into one panel per HSDA.
-islh_trend_plot(trends[trends$level \%in\% c("LHA", "Island Health"), ])
+# All 14 local health areas: one small panel each, with Island Health.
+islh_trend_plot(
+  trends[trends$level \%in\% c("LHA", "Island Health"), ],
+  title = "Rates rose in every local health area"
+)
 \dontshow{if (is.null(.islh_example_font)) rm("font", envir = getFromNamespace(".islh_state", "islandbrand")) else assign("font", .islh_example_font, envir = getFromNamespace(".islh_state", "islandbrand")); rm(.islh_example_font)}
 
 }

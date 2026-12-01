@@ -14,9 +14,26 @@
 #'   would overlap are moved apart, with a short leader to their line.
 #' * Values are written with [islh_label_rate()] or [islh_label_pct()], so the
 #'   figure rounds the same way as every other slide.
-#' * More than `max_lines` lines, not counting comparators, are split into
-#'   panels, with the comparators in each, and a message says so. Local
-#'   health areas are split by HSDA; other groups in order.
+#' * More than `max_lines` lines, not counting comparators, cannot be told
+#'   apart in one panel. With `layout = "auto"` the figure then becomes small
+#'   multiples, and a message says so. See the layouts section.
+#'
+#' @section Layouts:
+#'
+#' `"lines"` draws every group in one panel, named at the line ends. It suits
+#' up to five groups besides the comparators, such as the three HSDAs with
+#' Island Health and BC.
+#'
+#' `"small_multiples"` gives each group its own small panel, such as one for
+#' each of the 14 local health areas. The group is drawn in its colour, the
+#' comparators as they are everywhere else, and every other group as a thin
+#' grey line for context. Each panel shows the group's latest value at its
+#' line end, panels share one value axis so they compare at a glance, and
+#' the caption explains the grey lines. With `sort = TRUE` the panels run
+#' from the highest latest value to the lowest.
+#'
+#' `"auto"`, the default, uses `"lines"` up to `max_lines` groups and
+#' `"small_multiples"` beyond.
 #'
 #' @section Data shape:
 #'
@@ -45,12 +62,19 @@
 #'   ignored. Use `character()` for none.
 #' @param lower,upper Optional confidence-limit columns, drawn as a light
 #'   band around each line. Give both or neither.
-#' @param facet Optional column that sets the panels. Comparator rows with a
-#'   missing value in it are drawn in every panel.
+#' @param facet Optional column that sets the panels of a `"lines"` figure,
+#'   such as HSDA. Comparator rows with a missing value in it are drawn in
+#'   every panel.
 #' @param format `"rate"` for one decimal place, `"percent"` for proportions
 #'   from 0 to 1 written as percentages, or `"count"` for whole numbers.
+#' @param layout `"auto"`, `"lines"` or `"small_multiples"`. See the layouts
+#'   section.
 #' @param max_lines Most lines in one panel, besides the comparators, from 1
-#'   to 5.
+#'   to 5. With `layout = "auto"`, more groups than this give small
+#'   multiples.
+#' @param sort In small multiples, order the panels from the highest latest
+#'   value to the lowest. With `FALSE`, panels keep factor-level order or the
+#'   order of the data.
 #' @param zero Start the value axis at zero.
 #' @param title,subtitle,caption Plot labels. On a slide, make the title the
 #'   takeaway.
@@ -81,8 +105,11 @@
 #'   upper = upper
 #' )
 #'
-#' # All 14 local health areas: split into one panel per HSDA.
-#' islh_trend_plot(trends[trends$level %in% c("LHA", "Island Health"), ])
+#' # All 14 local health areas: one small panel each, with Island Health.
+#' islh_trend_plot(
+#'   trends[trends$level %in% c("LHA", "Island Health"), ],
+#'   title = "Rates rose in every local health area"
+#' )
 #' \dontshow{if (is.null(.islh_example_font)) rm("font", envir = getFromNamespace(".islh_state", "islandbrand")) else assign("font", .islh_example_font, envir = getFromNamespace(".islh_state", "islandbrand")); rm(.islh_example_font)}
 #'
 #' @export
@@ -96,7 +123,9 @@ islh_trend_plot <- function(
   upper = NULL,
   facet = NULL,
   format = c("rate", "percent", "count"),
+  layout = c("auto", "lines", "small_multiples"),
   max_lines = 5,
+  sort = TRUE,
   zero = TRUE,
   title = NULL,
   subtitle = NULL,
@@ -108,7 +137,9 @@ islh_trend_plot <- function(
   data <- .islh_check_data(data)
   format <- match.arg(format)
   fmt <- .islh_value_format(format)
+  layout <- match.arg(layout)
   zero <- .islh_check_flag(zero, "zero")
+  sort <- .islh_check_flag(sort, "sort")
   base_size <- .islh_check_size(base_size)
   max_lines <- .islh_check_count(max_lines, "max_lines")
   if (max_lines > 5L) {
@@ -176,6 +207,50 @@ islh_trend_plot <- function(
   }
   df$.group <- as.character(df$.group)
   styles <- .islh_group_styles(group_levels, comparators)
+
+  subjects <- styles$level[styles$role != "comparator"]
+  if (layout == "auto") {
+    many <- length(subjects) > max_lines && is.null(facet_name)
+    layout <- if (many) "small_multiples" else "lines"
+    if (many) {
+      .islh_inform(c(
+        "i" = "{length(subjects)} lines are too many for one panel, so each
+               has its own small panel, with the others in grey.",
+        " " = "Use {.code layout = \"lines\"} with {.arg facet} to choose
+               panels yourself."
+      ))
+    }
+  }
+  if (layout == "small_multiples") {
+    if (!is.null(facet_name)) {
+      .islh_abort(
+        "{.arg facet} sets the panels of {.code layout = \"lines\"}; small
+         multiples have one panel per group."
+      )
+    }
+    if (length(subjects) == 0L) {
+      .islh_abort(
+        "Small multiples need at least one group besides the comparators."
+      )
+    }
+    return(.islh_trend_small_multiples(
+      df,
+      styles,
+      fmt = fmt,
+      format = format,
+      band = !is.null(lower_name),
+      sort = sort,
+      zero = zero,
+      labels = list(
+        title = title,
+        subtitle = subtitle,
+        caption = caption,
+        x = x_title,
+        y = y_title
+      ),
+      base_size = base_size
+    ))
+  }
 
   # Panels ---------------------------------------------------------------
   panels <- .islh_trend_panels(
@@ -341,7 +416,13 @@ islh_trend_plot <- function(
 }
 
 # Which panel each row goes in. Comparators are copied into every panel.
-.islh_trend_panels <- function(df, styles, facet_name, max_lines) {
+.islh_trend_panels <- function(
+  df,
+  styles,
+  facet_name,
+  max_lines,
+  call = rlang::caller_env()
+) {
   comparator_levels <- styles$level[styles$role == "comparator"]
   subjects <- styles$level[styles$role != "comparator"]
   is_comparator <- df$.group %in% comparator_levels
@@ -351,38 +432,13 @@ islh_trend_plot <- function(
     panel_levels <- levels(facet)
     df$.panel <- as.character(facet)
   } else if (length(subjects) > max_lines) {
-    lha <- islh_areas("lha")
-    official <- styles$official[match(subjects, styles$level)]
-    if (all(!is.na(official) & official %in% lha$name)) {
-      # Short names, such as "South Island", fit above a narrow panel.
-      hsda <- islh_area_name(lha$hsda[match(official, lha$name)], "short")
-      panel_levels <- intersect(islh_area_name(unique(lha$hsda), "short"), hsda)
-      subject_panel <- hsda
-      how <- "health service delivery area"
-    } else {
-      k <- ceiling(length(subjects) / max_lines)
-      size <- ceiling(length(subjects) / k)
-      index <- (seq_along(subjects) - 1L) %/% size + 1L
-      firsts <- subjects[!duplicated(index)]
-      lasts <- subjects[!duplicated(index, fromLast = TRUE)]
-      panel_levels <- ifelse(
-        firsts == lasts,
-        firsts,
-        paste(firsts, "to", lasts)
-      )
-      subject_panel <- panel_levels[index]
-      how <- "their order in the data"
-    }
-    .islh_inform(c(
-      "i" = "{length(subjects)} lines are too many for one panel, so they are
-             split into {length(panel_levels)} panels by {how}.",
-      " " = "Comparators are drawn in every panel. Set {.arg facet} or
-             {.arg max_lines} to choose the panels yourself."
-    ))
-    df$.panel <- ifelse(
-      is_comparator,
-      NA_character_,
-      subject_panel[match(df$.group, subjects)]
+    .islh_abort(
+      c(
+        "{length(subjects)} lines are too many for one panel.",
+        i = "Use {.code layout = \"small_multiples\"} for one panel per group,
+             or set {.arg facet} to split them."
+      ),
+      call = call
     )
   } else {
     df$.panel <- "all"
@@ -413,6 +469,213 @@ islh_trend_plot <- function(
   )
   group_panel[styles$role == "comparator"] <- 0L
   list(data = df, group_panel = group_panel)
+}
+
+# One small panel per group. Each panel draws its group in colour, the
+# comparators as they appear everywhere else, and every other group as a thin
+# Grey 85 line, so the reader sees where the group sits among the rest. The
+# panels share one value axis.
+.islh_trend_small_multiples <- function(
+  df,
+  styles,
+  fmt,
+  format,
+  band,
+  sort,
+  zero,
+  labels,
+  base_size
+) {
+  subjects <- styles$level[styles$role != "comparator"]
+  comparator_levels <- styles$level[styles$role == "comparator"]
+
+  axis <- .islh_trend_x(df$.x, n_breaks = 3L)
+  df$.xpos <- axis$position
+  df <- df[order(df$.xpos), , drop = FALSE]
+  latest <- df[!is.na(df$.y), , drop = FALSE]
+  latest <- latest[!duplicated(latest$.group, fromLast = TRUE), , drop = FALSE]
+  if (sort) {
+    value <- latest$.y[match(subjects, latest$.group)]
+    subjects <- subjects[order(-value, na.last = TRUE)]
+  }
+
+  copy_into_panels <- function(rows, panels) {
+    if (nrow(rows) == 0L || length(panels) == 0L) {
+      out <- rows[0, , drop = FALSE]
+      out$.panel <- character()
+      return(out)
+    }
+    do.call(
+      rbind,
+      lapply(panels, function(p) {
+        rows$.panel <- rep(p, nrow(rows))
+        rows
+      })
+    )
+  }
+  focus <- df[df$.group %in% subjects, , drop = FALSE]
+  focus$.panel <- focus$.group
+  context <- copy_into_panels(
+    df[df$.group %in% subjects, , drop = FALSE],
+    subjects
+  )
+  context <- context[context$.group != context$.panel, , drop = FALSE]
+  comps <- copy_into_panels(
+    df[df$.group %in% comparator_levels, , drop = FALSE],
+    subjects
+  )
+  ends <- latest[latest$.group %in% subjects, , drop = FALSE]
+  ends$.panel <- ends$.group
+  ends$.label <- fmt$label(ends$.y)
+  for (name in c("focus", "context", "comps", "ends")) {
+    part <- get(name)
+    part$.panel <- factor(part$.panel, levels = subjects)
+    assign(name, part)
+  }
+  comps$.linetype <- styles$linetype[match(comps$.group, styles$level)]
+
+  # About twice as many columns as rows suits a wide slide frame: 14 areas
+  # give 5 columns and 3 rows.
+  n <- length(subjects)
+  n_rows <- if (n <= 3L) 1L else ceiling(sqrt(n / 2))
+  n_cols <- ceiling(n / n_rows)
+  label_pt <- base_size * 0.85
+  label_width <- .islh_text_width_pt(ends$.label, label_pt)
+  # Each column, a panel and the gap beside it, is about 560 points over the
+  # number of columns once the axis is drawn, and a panel title may run into
+  # the gap. Titles shrink, to no less than 0.7 of the base size, until the
+  # longest fits; only a name that still does not fit wraps onto a second
+  # line.
+  column_pt <- 560 / n_cols
+  strip_rel <- 0.85
+  while (
+    strip_rel > 0.7 &&
+      .islh_text_width_pt(subjects, base_size * strip_rel) > column_pt
+  ) {
+    strip_rel <- strip_rel - 0.05
+  }
+  strip_pt <- base_size * strip_rel
+  widest <- .islh_text_width_pt(subjects, strip_pt)
+  longest <- max(nchar(subjects))
+  wrap_at <- if (widest > column_pt) {
+    max(8L, floor(longest * column_pt / widest))
+  } else {
+    longest
+  }
+  x_span <- diff(range(df$.xpos))
+  if (x_span == 0) {
+    x_span <- 1
+  }
+
+  colours <- stats::setNames(styles$colour, styles$level)
+  key <- .islh_small_multiples_key(styles, comparator_levels, df$.group)
+  caption <- if (is.null(labels$caption)) {
+    key
+  } else {
+    paste(key, labels$caption, sep = "\n")
+  }
+
+  plot <- ggplot2::ggplot(
+    mapping = ggplot2::aes(x = .data$.xpos, y = .data$.y, group = .data$.group)
+  ) +
+    ggplot2::geom_line(
+      data = context,
+      colour = islh_hex("grey", 85),
+      linewidth = 0.4
+    )
+  if (band) {
+    plot <- plot +
+      ggplot2::geom_ribbon(
+        data = focus,
+        ggplot2::aes(
+          ymin = .data$.lower,
+          ymax = .data$.upper,
+          fill = .data$.group
+        ),
+        alpha = 0.18,
+        colour = NA
+      )
+  }
+  plot +
+    ggplot2::geom_line(
+      data = comps,
+      ggplot2::aes(colour = .data$.group, linetype = .data$.linetype),
+      linewidth = 0.6
+    ) +
+    ggplot2::geom_line(
+      data = focus,
+      ggplot2::aes(colour = .data$.group),
+      linewidth = 1.2
+    ) +
+    ggplot2::geom_point(
+      data = ends,
+      ggplot2::aes(colour = .data$.group),
+      size = 2
+    ) +
+    ggplot2::geom_text(
+      data = ends,
+      ggplot2::aes(x = .data$.xpos + 0.03 * x_span, label = .data$.label),
+      hjust = 0,
+      size = label_pt / ggplot2::.pt,
+      fontface = "bold",
+      colour = islh_hex("grey", 15),
+      family = .islh_font()
+    ) +
+    ggplot2::facet_wrap(
+      ggplot2::vars(.data$.panel),
+      ncol = n_cols,
+      labeller = ggplot2::label_wrap_gen(width = wrap_at)
+    ) +
+    ggplot2::scale_colour_manual(values = colours, guide = "none") +
+    ggplot2::scale_fill_manual(values = colours, guide = "none") +
+    ggplot2::scale_linetype_identity(guide = "none") +
+    axis$scale +
+    .islh_value_scale(fmt, format, zero, n_breaks = 3L) +
+    (if (zero) ggplot2::expand_limits(y = 0)) +
+    ggplot2::coord_cartesian(clip = "off") +
+    ggplot2::labs(
+      title = labels$title,
+      subtitle = labels$subtitle,
+      caption = caption,
+      x = labels$x,
+      y = labels$y
+    ) +
+    theme_islh(base_size = base_size) +
+    ggplot2::theme(
+      legend.position = "none",
+      strip.text = ggplot2::element_text(size = ggplot2::rel(strip_rel)),
+      strip.clip = "off",
+      panel.spacing.x = grid::unit(label_width + 10, "pt"),
+      panel.spacing.y = grid::unit(8, "pt"),
+      plot.margin = ggplot2::margin(6, label_width + 10, 6, 6)
+    )
+}
+
+# The caption that says what the grey and comparator lines are.
+.islh_small_multiples_key <- function(styles, comparator_levels, present) {
+  subjects <- styles$role != "comparator"
+  areas <- all(styles$role[subjects] == "area")
+  parts <- paste0(
+    "Grey lines: the other ",
+    if (areas) "areas" else "groups",
+    "."
+  )
+  shown <- intersect(comparator_levels, unique(present))
+  official <- styles$official[match(shown, styles$level)]
+  if ("Island Health" %in% official) {
+    parts <- c(parts, "Dark blue line: Island Health.")
+  }
+  if ("British Columbia" %in% official) {
+    parts <- c(parts, "Dashed grey line: British Columbia.")
+  }
+  other <- shown[!official %in% c("Island Health", "British Columbia")]
+  if (length(other) > 0L) {
+    parts <- c(
+      parts,
+      paste0("Also shown: ", paste(other, collapse = ", "), ".")
+    )
+  }
+  paste(parts, collapse = " ")
 }
 
 # Numeric positions for the x axis and the scale that labels them. Labels
@@ -493,10 +756,14 @@ islh_trend_plot <- function(
   max((300 - used) / n_rows, 40)
 }
 
-.islh_value_scale <- function(fmt, format, zero) {
+.islh_value_scale <- function(fmt, format, zero, n_breaks = 5L) {
   ggplot2::scale_y_continuous(
     labels = fmt$axis,
-    breaks = if (format == "count") .islh_count_breaks() else ggplot2::waiver(),
+    breaks = if (format == "count") {
+      .islh_count_breaks(n = n_breaks)
+    } else {
+      scales::breaks_extended(n = n_breaks)
+    },
     expand = if (zero) {
       ggplot2::expansion(mult = c(0, 0.06))
     } else {
