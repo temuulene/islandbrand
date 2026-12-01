@@ -88,6 +88,42 @@
   "Alberni Clayoquot" = "Alberni/Clayoquot"
 )
 
+# Short HSDA names, as slides and dashboards often write them. They are
+# matched by the HSDA scale and returned by islh_area_name(style = "short").
+.islh_hsda_short <- c(
+  "South Vancouver Island" = "South Island",
+  "Central Vancouver Island" = "Central Island",
+  "North Vancouver Island" = "North Island"
+)
+
+# The two rows most figures compare against. Each has one fixed colour, at
+# every level, so Island Health and BC look the same on every slide.
+#
+# * Island Health takes Blue 20, the dark blue of the brand's titles. It is
+#   darker than any HSDA line, and at 13:1 on white it can carry text too.
+# * British Columbia takes Grey 45: the province is context, not a subject,
+#   and Grey is the brand's neutral. It reaches 5.4:1 on white, so a white
+#   label on a BC bar can be read, and it stays well apart from the Grey 70
+#   used for missing data. islh_trend_plot() also dashes the BC line.
+#
+# Both lines are the same as their fills, rather than 10 values darker, because
+# both fills already reach 4.5:1 on white.
+.islh_comparator_definition <- data.frame(
+  name = c("Island Health", "British Columbia"),
+  short = c("Island Health", "BC"),
+  family = c("blue", "grey"),
+  value = c(20, 45),
+  stringsAsFactors = FALSE
+)
+
+.islh_comparator_aliases <- c(
+  "Vancouver Island Health Authority" = "Island Health",
+  "Island Health Authority" = "Island Health",
+  "BC" = "British Columbia",
+  "B.C." = "British Columbia",
+  "Province of British Columbia" = "British Columbia"
+)
+
 #' Island Health health service delivery areas and local health areas
 #'
 #' Returns the brand colour for each of Island Health's 3 health service
@@ -105,8 +141,14 @@
 #' map or at the end of each line. For line charts, facetting by `hsda` leaves
 #' 4 to 6 lines of one family in each panel.
 #'
+#' Two comparators have fixed colours too, at both levels: Island Health is
+#' Blue 20, the dark blue of the brand's titles, and British Columbia is
+#' Grey 45. Use `comparators = TRUE` to list them.
+#'
 #' @param level `"lha"` for local health areas or `"hsda"` for health service
 #'   delivery areas.
+#' @param comparators Add rows for Island Health and British Columbia after
+#'   the areas. Their `code` is missing, as is `hsda` for LHAs.
 #'
 #' @return A data frame in code order with columns `code`, `name`, `colour`,
 #'   `label_colour` and `line_colour`, plus `hsda` for LHAs.
@@ -119,24 +161,60 @@
 #'     3:1 against a white page, the WCAG minimum for a line a reader needs
 #'     to see. [scale_colour_islh_area()] uses it.
 #'
-#' @seealso [scale_fill_islh_area()] to use the colours in a plot.
+#' @seealso [scale_fill_islh_area()] to use the colours in a plot, and
+#'   [islh_area_name()] to write area names the same way everywhere.
 #'
 #' @examples
 #' islh_areas()
-#' islh_areas("hsda")
+#' islh_areas("hsda", comparators = TRUE)
 #'
 #' # A named vector, for scale_fill_manual() or another package:
 #' areas <- islh_areas()
 #' stats::setNames(areas$colour, areas$name)
 #'
 #' @export
-islh_areas <- function(level = c("lha", "hsda")) {
+islh_areas <- function(level = c("lha", "hsda"), comparators = FALSE) {
   level <- match.arg(level)
+  comparators <- .islh_check_flag(comparators, "comparators")
   cache <- paste0("areas_", level)
   if (is.null(.islh_state[[cache]])) {
     .islh_state[[cache]] <- .islh_build_areas(level)
   }
-  .islh_state[[cache]]
+  areas <- .islh_state[[cache]]
+  if (!comparators) {
+    return(areas)
+  }
+  extra <- .islh_build_comparators()
+  if (level == "lha") {
+    extra$hsda <- NA_character_
+  }
+  out <- rbind(areas, extra[names(areas)])
+  rownames(out) <- NULL
+  out
+}
+
+.islh_build_comparators <- function() {
+  if (!is.null(.islh_state$comparators)) {
+    return(.islh_state$comparators)
+  }
+  def <- .islh_comparator_definition
+  colour <- mapply(islh_hex, def$family, def$value, USE.NAMES = FALSE)
+  white <- islh_brand("white")
+  dark <- islh_hex("grey", 10)
+  out <- data.frame(
+    code = NA_character_,
+    name = def$name,
+    colour = colour,
+    label_colour = ifelse(
+      .islh_contrast_ratio(white, colour) >= .islh_contrast_ratio(dark, colour),
+      white,
+      dark
+    ),
+    line_colour = colour,
+    stringsAsFactors = FALSE
+  )
+  .islh_state$comparators <- out
+  out
 }
 
 .islh_build_areas <- function(level) {
@@ -181,21 +259,48 @@ islh_areas <- function(level = c("lha", "hsda")) {
 }
 
 # Every key a scale matches, name or code or alias, to its colour, with the
-# official names first so the legend lists them in code order. `column` is
-# "colour" for fills and "line_colour" for lines and points.
+# official names first so the legend lists them in code order, then the
+# comparators. `column` is "colour" for fills and "line_colour" for lines and
+# points.
 .islh_area_values <- function(level, column = "colour") {
-  areas <- islh_areas(level)
+  areas <- islh_areas(level, comparators = TRUE)
   by_name <- stats::setNames(areas[[column]], areas$name)
-  by_code <- stats::setNames(areas[[column]], areas$code)
-  values <- c(by_name, by_code)
-  if (level == "lha") {
-    aliases <- stats::setNames(
-      by_name[.islh_area_aliases],
-      names(.islh_area_aliases)
-    )
-    values <- c(values, aliases)
+  coded <- !is.na(areas$code)
+  by_code <- stats::setNames(areas[[column]][coded], areas$code[coded])
+  aliases <- c(
+    .islh_comparator_aliases,
+    if (level == "lha") .islh_area_aliases,
+    if (level == "hsda") {
+      stats::setNames(names(.islh_hsda_short), .islh_hsda_short)
+    }
+  )
+  alias_values <- stats::setNames(by_name[aliases], names(aliases))
+  c(by_name, by_code, alias_values)
+}
+
+# Every name, code and alias the package knows, at both levels, keyed in
+# lower case, with the official name each stands for.
+.islh_area_lookup <- function() {
+  if (!is.null(.islh_state$area_lookup)) {
+    return(.islh_state$area_lookup)
   }
-  values
+  lha <- islh_areas("lha")
+  hsda <- islh_areas("hsda")
+  comparators <- .islh_comparator_definition$name
+  official <- c(
+    stats::setNames(lha$name, lha$name),
+    stats::setNames(lha$name, lha$code),
+    stats::setNames(hsda$name, hsda$name),
+    stats::setNames(hsda$name, hsda$code),
+    stats::setNames(comparators, comparators),
+    .islh_area_aliases,
+    stats::setNames(names(.islh_hsda_short), .islh_hsda_short),
+    .islh_comparator_aliases
+  )
+  names(official) <- tolower(names(official))
+  official <- official[!duplicated(names(official))]
+  .islh_state$area_lookup <- official
+  official
 }
 
 # A manual scale warns only when nothing matches. One mistyped name among
@@ -216,8 +321,10 @@ islh_areas <- function(level = c("lha", "hsda")) {
       }
       .islh_warn(c(
         "{cli::qty(unknown)}{.val {unknown}} {?is not an/are not} Island Health
-         {label}{?/s}, so {?it is/they are} drawn in the missing-data colour.",
-        i = "Use the names or codes from {.code islh_areas(\"{level}\")}."
+         {label}{?/s} or comparator{?/s}, so {?it is/they are} drawn in the
+         missing-data colour.",
+        i = "Use the names or codes from
+             {.code islh_areas(\"{level}\", comparators = TRUE)}."
       ))
     }
     limits
@@ -277,6 +384,13 @@ islh_areas <- function(level = c("lha", "hsda")) {
 #' the official names, such as `"Greater Nanaimo"`, or the codes, such as
 #' `"424"`, as character or factor. The legend lists areas in code order,
 #' which groups LHAs by HSDA.
+#'
+#' Island Health and British Columbia have fixed colours at both levels, so a
+#' trend line for either looks the same on every slide: Island Health in
+#' Blue 20, the dark blue of the brand's titles, and British Columbia in
+#' Grey 45. The scales also accept the short HSDA names `"South Island"`,
+#' `"Central Island"` and `"North Island"`, and `"BC"` for British Columbia.
+#' [islh_area_name()] converts between the long and short forms.
 #'
 #' A value that matches no area is drawn in `na.value`, with a warning naming
 #' it.
@@ -358,6 +472,68 @@ scale_colour_islh_area <- function(
 #' @rdname scale_fill_islh_area
 #' @export
 scale_color_islh_area <- scale_colour_islh_area
+
+#' Write area names the same way everywhere
+#'
+#' Slides and tables name the same place in several ways: "Central Vancouver
+#' Island" and "Central Island", "BC" and "British Columbia", or a code such
+#' as `"424"`. `islh_area_name()` turns any of them into one form, so every
+#' figure, label and callout in a deck matches.
+#'
+#' Matching ignores case. Names, codes and spellings come from
+#' [islh_areas()], with the short HSDA names and the comparators Island Health
+#' and British Columbia.
+#'
+#' @param x A character vector or factor of area names, codes or short names.
+#' @param style `"official"` for the BC Data Catalogue names, such as
+#'   `"Central Vancouver Island"` and `"British Columbia"`, or `"short"` for
+#'   slide labels, such as `"Central Island"` and `"BC"`. Local health area
+#'   names have no short form and stay as they are.
+#'
+#' @return A character vector the length of `x`. Missing values stay missing.
+#'   A value that matches no area is returned unchanged, with a warning naming
+#'   it.
+#'
+#' @examples
+#' islh_area_name(c("Central Island", "424", "BC", "south vancouver island"))
+#' islh_area_name(c("Central Vancouver Island", "British Columbia"), "short")
+#'
+#' @export
+islh_area_name <- function(x, style = c("official", "short")) {
+  style <- match.arg(style)
+  if (is.factor(x)) {
+    x <- as.character(x)
+  }
+  if (!is.character(x)) {
+    .islh_abort(
+      "{.arg x} must be a character vector or factor of area names or codes."
+    )
+  }
+  lookup <- .islh_area_lookup()
+  official <- unname(lookup[tolower(trimws(x))])
+  unknown <- unique(x[!is.na(x) & is.na(official)])
+  if (length(unknown) > 0L) {
+    .islh_warn(c(
+      "{cli::qty(unknown)}{.val {unknown}} {?is not an/are not} Island Health
+       area{?s} or comparator{?s}, so {?it is/they are} left as written.",
+      i = "See {.code islh_areas(\"hsda\", comparators = TRUE)} and
+           {.code islh_areas(\"lha\")} for the names."
+    ))
+  }
+  out <- ifelse(is.na(official), x, official)
+  if (style == "short") {
+    short <- c(
+      .islh_hsda_short,
+      stats::setNames(
+        .islh_comparator_definition$short,
+        .islh_comparator_definition$name
+      )
+    )
+    hit <- out %in% names(short)
+    out[hit] <- unname(short[out[hit]])
+  }
+  out
+}
 
 # Where each LHA's code goes on a map in BC Albers (EPSG:3005), in metres.
 #

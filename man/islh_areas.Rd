@@ -4,11 +4,14 @@
 \alias{islh_areas}
 \title{Island Health health service delivery areas and local health areas}
 \usage{
-islh_areas(level = c("lha", "hsda"))
+islh_areas(level = c("lha", "hsda"), comparators = FALSE)
 }
 \arguments{
 \item{level}{\code{"lha"} for local health areas or \code{"hsda"} for health service
 delivery areas.}
+
+\item{comparators}{Add rows for Island Health and British Columbia after
+the areas. Their \code{code} is missing, as is \code{hsda} for LHAs.}
 }
 \value{
 A data frame in code order with columns \code{code}, \code{name}, \code{colour},
@@ -39,10 +42,14 @@ The brand standard allows more than two colour families only when colour
 carries meaning, and then never as the only cue. Label each area, on the
 map or at the end of each line. For line charts, facetting by \code{hsda} leaves
 4 to 6 lines of one family in each panel.
+
+Two comparators have fixed colours too, at both levels: Island Health is
+Blue 20, the dark blue of the brand's titles, and British Columbia is
+Grey 45. Use \code{comparators = TRUE} to list them.
 }
 \examples{
 islh_areas()
-islh_areas("hsda")
+islh_areas("hsda", comparators = TRUE)
 
 # A named vector, for scale_fill_manual() or another package:
 areas <- islh_areas()
@@ -50,5 +57,6 @@ stats::setNames(areas$colour, areas$name)
 
 }
 \seealso{
-\code{\link[=scale_fill_islh_area]{scale_fill_islh_area()}} to use the colours in a plot.
+\code{\link[=scale_fill_islh_area]{scale_fill_islh_area()}} to use the colours in a plot, and
+\code{\link[=islh_area_name]{islh_area_name()}} to write area names the same way everywhere.
 }

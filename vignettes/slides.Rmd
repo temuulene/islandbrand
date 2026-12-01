@@ -1,0 +1,242 @@
+---
+title: "Figures for the population health status update deck"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Figures for the population health status update deck}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>",
+  message = FALSE,
+  warning = FALSE,
+  fig.width = 8,
+  fig.height = 4.5,
+  fig.retina = 2
+)
+library(islandbrand)
+islh_setup(format = "html", quiet = TRUE)
+```
+
+The population health status (PHS) update deck uses the same few figure
+types again and again: trend lines against Island Health and BC, bars by
+region, bars by age and sex, seasons, and shares. This guide shows the
+functions that make each one, how to save it for the deck, and the rules the
+team follows so every slide looks and rounds the same way.
+
+All the data in this guide is simulated.
+
+## The rules
+
+1. **One figure per slide**, made with these functions.
+2. **The title is the takeaway.** "Island Health stays above the provincial
+   rate", not "Rate by year".
+3. **Save at the preset, insert at 100%, never stretch.** The preset sets the
+   text size; stretching changes it.
+4. **Numbers on the slide come from code**, not typing, so the callout and
+   the figure always agree.
+
+## The data shape
+
+Every function takes the same long table: one row per area and period, with
+the comparison rows included.
+
+| Column | Holds |
+|---|---|
+| `area` | `"Island Health"`, `"British Columbia"`, an HSDA or an LHA |
+| `period` | Year, date, or a label such as `"2019-2021"` |
+| `value` | The rate, proportion or count |
+| `lower`, `upper` | Optional confidence limits |
+
+Other columns are fine and are ignored. `islh_example_trends()` returns a
+table in this shape to practise with.
+
+```{r data}
+trends <- islh_example_trends()
+head(trends[c("area", "period", "value", "lower", "upper")])
+```
+
+With islandepi, `islh_add_totals()` builds the HSDA, Island Health and BC
+rows from a table of local health areas, and `islh_crude_rate()` adds the
+rates:
+
+```{r totals, eval=FALSE}
+library(dplyr)
+library(islandepi)
+
+lha_counts |>
+  islh_add_totals(
+    area = lha,
+    values = c(cases, population),
+    by = year,
+    bc = bc_counts
+  ) |>
+  mutate(
+    islh_crude_rate(cases, population) |> select(value = rate, lower, upper)
+  )
+```
+
+With that shape, anyone on the team can make their own figures without
+rebuilding them from raw data.
+
+## Fixed colours for every area
+
+Island Health is always Blue 20, the dark blue of the brand's titles.
+British Columbia is always Grey 45, and dashed on a line chart. Each HSDA and
+LHA keeps the colour from `islh_areas()`. Names are matched however they are
+written, so `"Central Island"`, `"Central Vancouver Island"` and `"42"` all
+get Central's colour. `islh_area_name()` writes them one way:
+
+```{r names}
+islh_area_name(c("Central Island", "BC", "424"))
+islh_area_name(c("Central Vancouver Island", "British Columbia"), "short")
+```
+
+## Trend lines
+
+`islh_trend_plot()` covers the trend slides. Each line is named at its end
+with its latest value, so there is no legend.
+
+```{r trend, fig.alt="Two lines from 2015 to 2024. Island Health, in dark blue, stays above British Columbia, a dashed grey line. Both dip in 2020 and 2021. Island Health ends at 534.4 per 100,000 and BC at 448.4."}
+islh_trend_plot(
+  trends[trends$area %in% c("Island Health", "British Columbia"), ],
+  title = "Island Health stays above the provincial rate",
+  y_title = "Rate per 100,000"
+)
+```
+
+Add `lower` and `upper` for confidence bands. The HSDA slides use the same
+call with more areas:
+
+```{r trend-hsda, fig.alt="Five lines from 2015 to 2024 with light confidence bands: Central, North and South Island, Island Health and a dashed British Columbia line. Central ends highest at 580.5 and BC lowest at 448.4."}
+islh_trend_plot(
+  trends[trends$level != "LHA", ],
+  lower = lower,
+  upper = upper,
+  title = "Central Island has the highest rate"
+)
+```
+
+More than five lines, not counting Island Health and BC, are split into
+panels, with a message saying so. Local health areas are split by HSDA. For a
+slide, one HSDA per figure often reads better.
+
+Use `format = "percent"` for proportions from 0 to 1, and `format = "count"`
+for whole numbers.
+
+## Bars by region
+
+```{r bars, fig.alt="Horizontal bars for 2024, sorted from highest to lowest: Central Vancouver Island 580.5, North 550.6, Island Health 534.4 in dark blue, South 456.4, and British Columbia 448.4 in grey."}
+islh_bar_compare(
+  trends[trends$period == 2024 & trends$level != "LHA", ],
+  lower = lower,
+  upper = upper,
+  title = "Central Island has the highest rate in 2024"
+)
+```
+
+## Bars by age group and sex
+
+```{r age-sex, fig.alt="Paired bars for five age groups, female in gold and male in blue. Rates rise with age, from about 13 per 100,000 under 20 to about 300 at 80 and over, and are higher in females in every age group."}
+rates <- data.frame(
+  age_group = rep(c("0-19", "20-39", "40-59", "60-79", "80+"), each = 2),
+  sex = rep(c("Female", "Male"), times = 5),
+  value = c(15.1, 12.4, 41.8, 30.2, 70.3, 55.0, 151.2, 120.5, 301.9, 260.4)
+)
+islh_age_sex_bars(rates, title = "Rates rise with age in both sexes")
+```
+
+## Seasons
+
+```{r seasons, fig.alt="Five seasons of weekly counts by week of season. Four earlier seasons are grey; the current 2025-26 season is a heavy dark blue line that reaches 159 cases by week 15."}
+seasons <- expand.grid(
+  season_week = 1:30,
+  season = c("2021-22", "2022-23", "2023-24", "2024-25", "2025-26")
+)
+peak <- c(10, 14, 18, 12, 16)[as.integer(seasons$season)]
+seasons$value <- round(peak * 10 * exp(-((seasons$season_week - peak) / 5)^2) + 5)
+seasons <- seasons[!(seasons$season == "2025-26" & seasons$season_week > 15), ]
+
+islh_season_plot(seasons, title = "This season is rising faster than most")
+```
+
+## Shares
+
+```{r shares, fig.alt="Four stacked bars, 2022 to 2025, each totalling 100%. Confirmed cases grow from 74% to 89% while probable and suspected shrink."}
+cases <- data.frame(
+  period = rep(2022:2025, each = 3),
+  category = rep(c("Confirmed", "Probable", "Suspected"), times = 4),
+  value = c(120, 30, 12, 140, 25, 20, 160, 22, 9, 175, 15, 6)
+)
+islh_share_bars(cases, title = "A growing share of cases are confirmed")
+```
+
+## Numbers and callouts
+
+`islh_label_rate()` and `islh_label_pct()` round every number the same way:
+rates to one decimal place, percentages to whole numbers, or one decimal
+place below 10%. Halves round away from zero, as Excel does.
+
+```{r labels}
+islh_label_rate(c(422.27, 1234.56))
+islh_label_pct(c(0.732, 0.074))
+```
+
+`islandepi::islh_compare_reference()` gives the comparison behind a callout:
+the two values, their ratio and its interval, and whether the area is higher,
+similar or lower. Island Health is part of BC, so use `nested = TRUE`.
+`islh_stat_callout()` turns one row of it into a tile:
+
+```{r callout, fig.width=4, fig.height=2.5, fig.alt="A light blue tile reading Island Health, an upward grey arrow, 532.3 per 100,000, and 19% higher than BC (449.1)."}
+comparison <- data.frame(
+  value = 532.3,
+  reference_value = 449.1,
+  direction = "higher",
+  reference_name = "British Columbia",
+  type = "rate",
+  per = 100000
+)
+islh_stat_callout(comparison, label = "Island Health")
+```
+
+## Saving for the deck
+
+The deck is 20 by 11.25 inches, one and a half times a standard slide. Its
+presets match the picture frames and draw text 1.5 times larger, so tick
+labels print at about 18 points:
+
+| Preset | Size (inches) | Frame |
+|---|---|---|
+| `"phs_wide"` | 13 × 6 | Wide figure |
+| `"phs_half"` | 10 × 6 | Half the slide |
+| `"phs_third"` | 6.5 × 6 | A third of the slide |
+| `"phs_callout"` | 4 × 2.5 | A number tile |
+
+```{r save, eval=FALSE}
+plot <- islh_trend_plot(trends[trends$level != "LHA", ])
+islh_save_plot("figures/trend-hsda.png", plot, preset = "phs_wide")
+```
+
+Each PNG records its size, so PowerPoint inserts it at the size it was made.
+Insert it and leave it at 100%.
+
+`islh_pptx_place()` does the placing for you. It opens no file itself: read
+the PHS template with officer, add a slide, and name the frame to centre the
+figure in.
+
+```{r pptx, eval=FALSE}
+deck <- officer::read_pptx("phs-template.pptx")
+deck <- officer::add_slide(deck, layout = "Title and Content")
+deck <- islh_pptx_place(
+  deck,
+  "figures/trend-hsda.png",
+  frame = "Content Placeholder 2",
+  alt = "Rates by HSDA, 2015 to 2024"
+)
+print(deck, target = "phs-update.pptx")
+```
+
+`officer::layout_properties(deck)` lists the frame names in a template.
