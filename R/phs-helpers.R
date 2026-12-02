@@ -11,7 +11,7 @@
 # Thistle 60, Fern 40 and Cedar 60 keep every pair distinct in normal and
 # colour-blind vision; each reaches 3:1 against white and 4.5:1 with either
 # white or Grey 10 text (end-of-line labels are darkened to 4.5:1 by
-# .islh_label_colour()).
+# .islh_text_colour()).
 .islh_pal_lines <- function() {
   if (is.null(.islh_state$pal_lines)) {
     .islh_state$pal_lines <- c(

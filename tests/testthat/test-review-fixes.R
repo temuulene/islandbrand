@@ -239,15 +239,19 @@ test_that("callouts treat missing fields as absent and read counts", {
   expect_false(any(grepl("times", labels_of(odd))))
 })
 
-test_that("many areas from one HSDA default to a flat dumbbell without HSDA strips", {
+test_that("many areas from one HSDA default to a single-panel spotlight and flat dumbbell", {
   local_font_off()
   trends <- islh_example_trends()
   central <- trends[
     trends$hsda %in% "Central Vancouver Island" & trends$level == "LHA",
   ]
-  expect_message(plot <- islh_trend_plot(central), "dumbbell")
+  expect_message(plot <- islh_trend_plot(central), "hsda_spotlight")
   expect_false(inherits(plot, "patchwork"))
-  expect_false(".hsda" %in% names(plot$data))
+  built <- ggplot2::ggplot_build(plot)
+  expect_equal(nlevels(built$layout$layout$PANEL), 1L)
+
+  dumb <- islh_trend_plot(central, layout = "dumbbell")
+  expect_false(".hsda" %in% names(dumb$data))
 })
 
 test_that("period labels thin out in small panels, keeping the latest", {

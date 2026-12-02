@@ -1,16 +1,41 @@
 # Multi-group layouts for islh_trend_plot():
 #
+# * "hsda_spotlight" — one panel per HSDA highlighting the highest and lowest
+#                      (or caller-selected) local health areas (default for >5
+#                      local health areas).
 # * "dumbbell"       — connected start-to-end dot plot, grouped by HSDA or
 #                      ranked, with vertical comparator lines (default for >5
-#                      groups).
+#                      non-LHA groups).
 # * "sparkbar"       — side-by-side 14-row sparklines and latest-value dots
 #                      (with optional CI whiskers) and comparator lines.
 # * "small_multiples"— aligned grid of clean panels with a min-max range band
 #                      (or peer lines / none), uniform HSDA colours and
 #                      two-line panel headers (name + latest value).
-# * "hsda_spotlight" — one panel per HSDA highlighting the highest and lowest
-#                      (or caller-selected) local health areas.
 # * "hsda"           — one tinted row per HSDA (patchwork).
+
+# Borderless geom_label() with a subtle white knockout fill that works cleanly
+# on both ggplot2 3.5.x (label.size = 0) and ggplot2 >= 4.0.0 (linewidth = 0).
+.islh_geom_label_halo <- function(
+  mapping = NULL,
+  data = NULL,
+  ...,
+  alpha = 0.9,
+  padding = 0.1
+) {
+  args <- list(
+    mapping = mapping,
+    data = data,
+    fill = grDevices::adjustcolor("white", alpha.f = alpha),
+    label.padding = grid::unit(padding, "lines"),
+    ...
+  )
+  if (utils::packageVersion("ggplot2") >= "4.0.0") {
+    args$linewidth <- 0
+  } else {
+    args$label.size <- 0
+  }
+  do.call(ggplot2::geom_label, args)
+}
 
 # Balanced, vibrant mid-tone colours (~5:1 on white) for each HSDA so every
 # local health area stands out clearly from dark-blue Island Health (Blue 20)
@@ -356,12 +381,9 @@
       ggplot2::aes(x = .data$.last, colour = I(.data$.colour)),
       size = 3.4
     ) +
-    ggplot2::geom_label(
+    .islh_geom_label_halo(
       ggplot2::aes(x = .data$.label_at, label = .data$.label),
       hjust = 0,
-      fill = grDevices::adjustcolor("white", alpha.f = 0.9),
-      linewidth = 0,
-      label.padding = grid::unit(0.1, "lines"),
       size = label_pt / ggplot2::.pt,
       fontface = "bold",
       colour = islh_hex("grey", 15),
@@ -621,7 +643,7 @@
       axis.line.y = ggplot2::element_blank(),
       axis.ticks.y = ggplot2::element_blank(),
       axis.text.x = ggplot2::element_text(margin = ggplot2::margin(t = 4)),
-      plot.margin = ggplot2::margin(4, 10, 4, 6)
+      plot.margin = ggplot2::margin(4, 14, 4, 6)
     )
   if (by_hsda) {
     left_plot <- left_plot +
@@ -699,12 +721,9 @@
       ggplot2::aes(x = .data$.y, colour = I(.data$.colour)),
       size = 3.2
     ) +
-    ggplot2::geom_label(
+    .islh_geom_label_halo(
       ggplot2::aes(x = .data$.label_at, label = .data$.label),
       hjust = 0,
-      fill = grDevices::adjustcolor("white", alpha.f = 0.9),
-      linewidth = 0,
-      label.padding = grid::unit(0.1, "lines"),
       size = label_pt / ggplot2::.pt,
       fontface = "bold",
       colour = islh_hex("grey", 15),
@@ -753,7 +772,7 @@
       axis.text.y = ggplot2::element_blank(),
       axis.line.y = ggplot2::element_blank(),
       axis.ticks.y = ggplot2::element_blank(),
-      plot.margin = ggplot2::margin(4, label_width + 14, 4, 4)
+      plot.margin = ggplot2::margin(4, label_width + 14, 4, 8)
     )
   if (by_hsda) {
     right_plot <- right_plot +
@@ -1078,7 +1097,7 @@
         ggplot2::aes(colour = I(.data$.colour)),
         size = 2.4
       ) +
-      ggplot2::geom_label(
+      .islh_geom_label_halo(
         data = ends,
         ggplot2::aes(
           x = .data$.xpos,
@@ -1088,9 +1107,8 @@
           colour = I(.data$.colour)
         ),
         hjust = 1,
-        fill = grDevices::adjustcolor("white", alpha.f = 0.85),
-        linewidth = 0,
-        label.padding = grid::unit(0.12, "lines"),
+        alpha = 0.85,
+        padding = 0.12,
         size = label_pt / ggplot2::.pt,
         fontface = "bold",
         family = .islh_font()

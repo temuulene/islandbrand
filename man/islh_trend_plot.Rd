@@ -56,9 +56,8 @@ every panel.}
 \item{format}{\code{"rate"} for one decimal place, \code{"percent"} for proportions
 from 0 to 1 written as percentages, or \code{"count"} for whole numbers.}
 
-\item{layout}{\code{"auto"}, \code{"lines"}, \code{"dumbbell"}, \code{"sparkbar"},
-\code{"small_multiples"}, \code{"hsda_spotlight"} or \code{"hsda"}. See the layouts
-section.}
+\item{layout}{\code{"auto"}, \code{"lines"}, \code{"hsda_spotlight"}, \code{"dumbbell"},
+\code{"sparkbar"}, \code{"small_multiples"} or \code{"hsda"}. See the layouts section.}
 
 \item{group_by}{How multi-group layouts (\code{"dumbbell"}, \code{"sparkbar"},
 \code{"small_multiples"}) organise rows or panels: \code{"auto"} groups local health
@@ -84,7 +83,7 @@ of area names to spotlight.}
 
 \item{max_lines}{Most lines in one panel, besides the comparators, from 1
 to 5. With \code{layout = "auto"}, more groups than this switch to
-\code{"dumbbell"}.}
+\code{"hsda_spotlight"} for local health areas and \code{"dumbbell"} otherwise.}
 
 \item{sort}{Order rows or panels from the highest latest value to the
 lowest. With \code{FALSE}, keep factor-level order or the order of the data.}
@@ -127,9 +126,10 @@ figure rounds the same way as every other slide.
 zero, and frames the data cleanly when values sit well above zero, so
 trends are not squashed into the top of the slide.
 \item More than \code{max_lines} lines, not counting comparators, cannot be told
-apart in one panel. With \code{layout = "auto"} the figure switches to a
-connected dot plot (\code{"dumbbell"}), and a message lists the other layouts
-you can choose.
+apart in one panel. With \code{layout = "auto"} the figure switches to an HSDA
+spotlight plot (\code{"hsda_spotlight"}) for local health area data, or a
+connected dot plot (\code{"dumbbell"}) for other groups, and a message lists
+the other layouts you can choose.
 }
 }
 \section{Layouts}{
@@ -138,6 +138,11 @@ you can choose.
 \code{"lines"} draws every group in one panel, named at the line ends. It suits
 up to five groups besides the comparators, such as the three HSDAs with
 Island Health and BC.
+
+\code{"hsda_spotlight"} draws one panel per HSDA with every local health area in
+grey, the comparators as usual, and the highest and lowest areas in each
+HSDA (or the areas named in \code{highlight}) highlighted and labelled. It
+preserves the full time series while keeping every panel readable.
 
 \code{"dumbbell"} draws one horizontal row per group, with an open dot for its
 earliest period, a filled dot for its latest period, a segment joining them,
@@ -152,15 +157,12 @@ row. Needs the patchwork package.
 with the group name and latest value on two lines in each panel header, one
 shared value axis, a light range band across all groups (\code{context = "range"}), and the comparators.
 
-\code{"hsda_spotlight"} draws one panel per HSDA with every local health area in
-grey, the comparators as usual, and the highest and lowest areas in each
-HSDA (or the areas named in \code{highlight}) highlighted and labelled.
-
 \code{"hsda"} arranges small multiples of local health areas in one tinted row
 per HSDA, with a key above the rows. Needs the patchwork package.
 
-\code{"auto"}, the default, uses \code{"lines"} up to \code{max_lines} groups and
-\code{"dumbbell"} beyond that.
+\code{"auto"}, the default, uses \code{"lines"} up to \code{max_lines} groups. Beyond
+that it uses \code{"hsda_spotlight"} when every group is a local health area,
+and \code{"dumbbell"} otherwise.
 }
 
 \section{Data shape}{
@@ -200,16 +202,16 @@ islh_trend_plot(
   upper = upper
 )
 
-# All 14 local health areas: dumbbell by HSDA (default), or choose another
-# layout such as "small_multiples", "hsda_spotlight" or "sparkbar".
+# All 14 local health areas: HSDA spotlight (default), or choose another
+# layout such as "dumbbell", "small_multiples" or "sparkbar".
 lha <- trends[trends$level != "HSDA", ]
 islh_trend_plot(
   lha,
   title = "Rates rose in every local health area",
   y_title = "Rate per 100,000"
 )
+islh_trend_plot(lha, layout = "dumbbell")
 islh_trend_plot(lha, layout = "small_multiples")
-islh_trend_plot(lha, layout = "hsda_spotlight")
 \dontshow{if (is.null(.islh_example_font)) rm("font", envir = getFromNamespace(".islh_state", "islandbrand")) else assign("font", .islh_example_font, envir = getFromNamespace(".islh_state", "islandbrand")); rm(.islh_example_font)}
 
 }

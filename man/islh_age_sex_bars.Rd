@@ -58,7 +58,7 @@ Bars for each age group, side by side for each sex, with values written
 above them. Sex keeps the same colour on every slide: female Thistle 55,
 male Blue 35, and a total, if present, Grey 45. Separating lightness keeps
 female and male distinct in greyscale and colour-blind vision. Other
-categories take Fern 45, Cedar 50 and Thistle 30.
+categories take Fern 40, Cedar 60 and Thistle 30.
 }
 \examples{
 \dontshow{.islh_example_font <- get0("font", getFromNamespace(".islh_state", "islandbrand"), inherits = FALSE)

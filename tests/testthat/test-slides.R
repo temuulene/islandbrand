@@ -97,24 +97,29 @@ test_that("islh_trend_plot() accepts short names and other column names", {
   expect_setequal(colours, c(islh_hex("grey", 45), hsda$line_colour[2]))
 })
 
-test_that("many lines default to a dumbbell plot and support all LHA layouts", {
+test_that("many LHA lines default to hsda_spotlight and support all LHA layouts", {
   local_font_off()
   trends <- islh_example_trends()
   lha <- trends[
     trends$level %in% c("LHA", "Island Health", "British Columbia"),
   ]
 
-  # Default ("auto") draws a dumbbell plot grouped by HSDA with a message.
+  # Default ("auto") draws a 3-panel HSDA spotlight plot with a message.
   expect_message(
-    dumb <- islh_trend_plot(lha, y_title = "Rate per 100,000"),
-    "dumbbell"
+    spot_auto <- islh_trend_plot(lha, y_title = "Rate per 100,000"),
+    "hsda_spotlight"
   )
+  expect_s3_class(spot_auto, "ggplot")
+  expect_false(inherits(spot_auto, "patchwork"))
+  built_auto <- ggplot2::ggplot_build(spot_auto)
+  expect_equal(nlevels(built_auto$layout$layout$PANEL), 3L)
+
+  # Dumbbell grouped by HSDA and flat ranked dumbbell without HSDA grouping.
+  dumb <- islh_trend_plot(lha, layout = "dumbbell", y_title = "Rate per 100,000")
   expect_s3_class(dumb, "ggplot")
-  expect_false(inherits(dumb, "patchwork"))
   built_dumb <- ggplot2::ggplot_build(dumb)
   expect_equal(nlevels(built_dumb$layout$layout$.hsda), 3L)
 
-  # Flat ranked dumbbell without HSDA grouping.
   flat_dumb <- islh_trend_plot(lha, layout = "dumbbell", group_by = "none")
   expect_s3_class(flat_dumb, "ggplot")
   expect_equal(nrow(flat_dumb$data), 14L)
@@ -489,6 +494,7 @@ test_that("auto-layout message only suggests layouts that work on the data", {
   )
   joined_lha <- paste(msgs_lha, collapse = " ")
   expect_match(joined_lha, "hsda_spotlight")
+  expect_match(joined_lha, "dumbbell")
   expect_no_match(joined_lha, '"lines"')
 
   other <- data.frame(
@@ -505,18 +511,26 @@ test_that("auto-layout message only suggests layouts that work on the data", {
     }
   )
   joined_other <- paste(msgs_other, collapse = " ")
+  expect_match(joined_other, "dumbbell")
   expect_match(joined_other, "sparkbar")
   expect_no_match(joined_other, "hsda_spotlight")
   expect_no_match(joined_other, '"lines"')
 })
 
-test_that("dumbbell and sparkbar value labels use knockout backgrounds", {
+test_that("dumbbell, sparkbar and spotlight value labels use knockout backgrounds", {
   local_font_off()
   trends <- islh_example_trends()
   lha <- trends[trends$level != "HSDA", ]
-  db <- suppressMessages(islh_trend_plot(lha))
+  db <- islh_trend_plot(lha, layout = "dumbbell")
   expect_true(any(vapply(
     db$layers,
+    function(l) inherits(l$geom, "GeomLabel"),
+    logical(1)
+  )))
+
+  sp <- islh_trend_plot(lha, layout = "hsda_spotlight")
+  expect_true(any(vapply(
+    sp$layers,
     function(l) inherits(l$geom, "GeomLabel"),
     logical(1)
   )))
@@ -528,6 +542,19 @@ test_that("dumbbell and sparkbar value labels use knockout backgrounds", {
     function(l) inherits(l$geom, "GeomLabel"),
     logical(1)
   )))
+})
+
+test_that("age-sex spare categories use colour-vision-safe Fern 40 and Cedar 60", {
+  cols <- .islh_sex_colours(c("Female", "Male", "Another gender", "Unknown"))
+  expect_equal(
+    unname(cols),
+    c(
+      islh_hex("thistle", 55),
+      islh_hex("blue", 35),
+      islh_hex("fern", 40),
+      islh_hex("cedar", 60)
+    )
+  )
 })
 
 test_that("hsda_spotlight warns when a highlight name does not match", {

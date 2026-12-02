@@ -8,13 +8,14 @@ update. Each takes one long table with `area`, `period`, `value`, `lower` and
 
 * `islh_trend_plot()` draws trend lines with Island Health and British
   Columbia in fixed colours, short end labels (`area_names = "short"`),
-  auto-framed y axes (`zero = "auto"`), and clean end-year confidence
+  auto-framed y axes (`zero = "auto"`), and dodged end-year confidence
   whiskers when three or more lines are shown (`ci = "auto"`, `"ribbon"`,
-  `"end"` or `"none"`). With more than five lines it defaults to a connected
-  dot plot (`layout = "dumbbell"`, grouped by HSDA when local health areas
-  are supplied) and lets callers choose `"sparkbar"`, `"small_multiples"`
-  (with a light min-max range band and two-line panel headers),
-  `"hsda_spotlight"`, `"hsda"` or `"lines"`.
+  `"end"` or `"none"`). With more than five lines it defaults to an HSDA
+  spotlight plot (`layout = "hsda_spotlight"`) for local health areas or a
+  connected dot plot (`layout = "dumbbell"`) for other groups, and lets
+  callers choose `"hsda_spotlight"`, `"dumbbell"`, `"sparkbar"`,
+  `"small_multiples"` (with a light min-max range band and two-line panel
+  headers), `"hsda"` or `"lines"`.
 * `islh_bar_compare()` draws sorted bars by area with the comparators
   highlighted and each value written at the end of its bar.
 * `islh_age_sex_bars()`, `islh_season_plot()` and `islh_share_bars()` draw

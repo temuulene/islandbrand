@@ -19,15 +19,21 @@
 #'   zero, and frames the data cleanly when values sit well above zero, so
 #'   trends are not squashed into the top of the slide.
 #' * More than `max_lines` lines, not counting comparators, cannot be told
-#'   apart in one panel. With `layout = "auto"` the figure switches to a
-#'   connected dot plot (`"dumbbell"`), and a message lists the other layouts
-#'   you can choose.
+#'   apart in one panel. With `layout = "auto"` the figure switches to an HSDA
+#'   spotlight plot (`"hsda_spotlight"`) for local health area data, or a
+#'   connected dot plot (`"dumbbell"`) for other groups, and a message lists
+#'   the other layouts you can choose.
 #'
 #' @section Layouts:
 #'
 #' `"lines"` draws every group in one panel, named at the line ends. It suits
 #' up to five groups besides the comparators, such as the three HSDAs with
 #' Island Health and BC.
+#'
+#' `"hsda_spotlight"` draws one panel per HSDA with every local health area in
+#' grey, the comparators as usual, and the highest and lowest areas in each
+#' HSDA (or the areas named in `highlight`) highlighted and labelled. It
+#' preserves the full time series while keeping every panel readable.
 #'
 #' `"dumbbell"` draws one horizontal row per group, with an open dot for its
 #' earliest period, a filled dot for its latest period, a segment joining them,
@@ -44,15 +50,12 @@
 #' shared value axis, a light range band across all groups (`context =
 #' "range"`), and the comparators.
 #'
-#' `"hsda_spotlight"` draws one panel per HSDA with every local health area in
-#' grey, the comparators as usual, and the highest and lowest areas in each
-#' HSDA (or the areas named in `highlight`) highlighted and labelled.
-#'
 #' `"hsda"` arranges small multiples of local health areas in one tinted row
 #' per HSDA, with a key above the rows. Needs the patchwork package.
 #'
-#' `"auto"`, the default, uses `"lines"` up to `max_lines` groups and
-#' `"dumbbell"` beyond that.
+#' `"auto"`, the default, uses `"lines"` up to `max_lines` groups. Beyond
+#' that it uses `"hsda_spotlight"` when every group is a local health area,
+#' and `"dumbbell"` otherwise.
 #'
 #' @section Data shape:
 #'
@@ -85,9 +88,8 @@
 #'   every panel.
 #' @param format `"rate"` for one decimal place, `"percent"` for proportions
 #'   from 0 to 1 written as percentages, or `"count"` for whole numbers.
-#' @param layout `"auto"`, `"lines"`, `"dumbbell"`, `"sparkbar"`,
-#'   `"small_multiples"`, `"hsda_spotlight"` or `"hsda"`. See the layouts
-#'   section.
+#' @param layout `"auto"`, `"lines"`, `"hsda_spotlight"`, `"dumbbell"`,
+#'   `"sparkbar"`, `"small_multiples"` or `"hsda"`. See the layouts section.
 #' @param group_by How multi-group layouts (`"dumbbell"`, `"sparkbar"`,
 #'   `"small_multiples"`) organise rows or panels: `"auto"` groups local health
 #'   areas by HSDA when two or more HSDAs are present, `"hsda"` always groups
@@ -107,7 +109,7 @@
 #'   of area names to spotlight.
 #' @param max_lines Most lines in one panel, besides the comparators, from 1
 #'   to 5. With `layout = "auto"`, more groups than this switch to
-#'   `"dumbbell"`.
+#'   `"hsda_spotlight"` for local health areas and `"dumbbell"` otherwise.
 #' @param sort Order rows or panels from the highest latest value to the
 #'   lowest. With `FALSE`, keep factor-level order or the order of the data.
 #' @param zero `"auto"` (the default) starts the value axis at zero when values
@@ -144,16 +146,16 @@
 #'   upper = upper
 #' )
 #'
-#' # All 14 local health areas: dumbbell by HSDA (default), or choose another
-#' # layout such as "small_multiples", "hsda_spotlight" or "sparkbar".
+#' # All 14 local health areas: HSDA spotlight (default), or choose another
+#' # layout such as "dumbbell", "small_multiples" or "sparkbar".
 #' lha <- trends[trends$level != "HSDA", ]
 #' islh_trend_plot(
 #'   lha,
 #'   title = "Rates rose in every local health area",
 #'   y_title = "Rate per 100,000"
 #' )
+#' islh_trend_plot(lha, layout = "dumbbell")
 #' islh_trend_plot(lha, layout = "small_multiples")
-#' islh_trend_plot(lha, layout = "hsda_spotlight")
 #' \dontshow{if (is.null(.islh_example_font)) rm("font", envir = getFromNamespace(".islh_state", "islandbrand")) else assign("font", .islh_example_font, envir = getFromNamespace(".islh_state", "islandbrand")); rm(.islh_example_font)}
 #'
 #' @export
@@ -278,20 +280,29 @@ islh_trend_plot <- function(
 
   if (layout == "auto") {
     many <- length(subjects) > max_lines && is.null(facet_name)
-    layout <- if (!many) "lines" else "dumbbell"
+    layout <- if (!many) {
+      "lines"
+    } else if (all_lha) {
+      "hsda_spotlight"
+    } else {
+      "dumbbell"
+    }
     if (many) {
-      alt <- if (all_lha) {
-        "Other {.arg layout} choices: {.val sparkbar}, {.val small_multiples},
-         {.val hsda_spotlight} or {.val hsda}."
+      if (all_lha) {
+        .islh_inform(c(
+          "i" = "{length(subjects)} lines are too many for one panel, so an
+                 HSDA spotlight plot ({.val hsda_spotlight}) is drawn instead.",
+          " " = "Other {.arg layout} choices: {.val dumbbell},
+                 {.val sparkbar}, {.val small_multiples} or {.val hsda}."
+        ))
       } else {
-        "Other {.arg layout} choices: {.val sparkbar} or
-         {.val small_multiples}."
+        .islh_inform(c(
+          "i" = "{length(subjects)} lines are too many for one panel, so a
+                 connected dot plot ({.val dumbbell}) is drawn instead.",
+          " " = "Other {.arg layout} choices: {.val sparkbar} or
+                 {.val small_multiples}."
+        ))
       }
-      .islh_inform(c(
-        "i" = "{length(subjects)} lines are too many for one panel, so a
-               connected dot plot ({.val dumbbell}) is drawn instead.",
-        " " = alt
-      ))
     }
   }
 
