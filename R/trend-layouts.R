@@ -950,7 +950,7 @@
         hi_groups <- c(hi_groups, bot_g)
         hi_colours <- c(
           hi_colours,
-          stats::setNames(islh_hex("grey", 25), bot_g)
+          stats::setNames(unname(hsda_cols[h]), bot_g)
         )
       }
     }

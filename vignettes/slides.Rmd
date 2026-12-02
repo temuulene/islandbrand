@@ -135,7 +135,7 @@ areas: three side-by-side HSDA panels showing the full 10-year trend for
 every local health area in light grey, Island Health and BC as usual, and
 the highest and lowest areas in each HSDA highlighted and labelled.
 
-```{r trend-lha, fig.width=11, fig.height=4.8, fig.alt="Three side-by-side panels for South, Central and North Island showing all 14 local health areas in light grey with the highest and lowest area in each HSDA highlighted and labelled."}
+```{r trend-lha, fig.width=11, fig.height=4.8, fig.alt="HSDA spotlight of 2015 to 2024 rates per 100,000 in three panels. In 2024 the highest and lowest areas were Greater Victoria (502.8) and Saanich Peninsula (384.8) in South Island, Alberni/Clayoquot (761.9) and Oceanside (501.6) in Central Island, and Vancouver Island West (773.6) and Comox Valley (452.3) in North Island. Island Health was 534.4 and BC 448.4."}
 lha <- trends[trends$level %in% c("LHA", "Island Health", "British Columbia"), ]
 islh_trend_plot(
   lha,

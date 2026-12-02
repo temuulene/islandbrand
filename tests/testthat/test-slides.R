@@ -557,6 +557,40 @@ test_that("age-sex spare categories use colour-vision-safe Fern 40 and Cedar 60"
   )
 })
 
+test_that("hsda_spotlight uses HSDA colours for both highest and lowest areas", {
+  local_font_off()
+  trends <- islh_example_trends()
+  lha <- trends[trends$level != "HSDA", ]
+  plot <- islh_trend_plot(lha, layout = "hsda_spotlight")
+  # Layer 3 is the highlighted spotlight lines.
+  spot_cols <- unique(ggplot2::layer_data(plot, 3)$colour)
+  expect_setequal(spot_cols, unname(.islh_hsda_focus_colours()))
+  expect_false(islh_hex("grey", 25) %in% spot_cols)
+})
+
+test_that("layouts without confidence limits inform when lower/upper are passed", {
+  local_font_off()
+  trends <- islh_example_trends()
+  lha <- trends[trends$level != "HSDA", ]
+  expect_message(
+    islh_trend_plot(lha, lower = lower, upper = upper, layout = "hsda_spotlight"),
+    "sparkbar"
+  )
+  expect_message(
+    islh_trend_plot(lha, lower = lower, upper = upper, layout = "dumbbell"),
+    "sparkbar"
+  )
+  expect_no_message(
+    islh_trend_plot(
+      lha,
+      lower = lower,
+      upper = upper,
+      layout = "hsda_spotlight",
+      ci = "none"
+    )
+  )
+})
+
 test_that("hsda_spotlight warns when a highlight name does not match", {
   local_font_off()
   trends <- islh_example_trends()

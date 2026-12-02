@@ -342,6 +342,13 @@ islh_trend_plot <- function(
       y = y_title
     )
     band <- !is.null(lower_name) && ci != "none"
+    if (band && layout %in% c("hsda_spotlight", "dumbbell")) {
+      .islh_inform(c(
+        "i" = "{.code layout = \"{layout}\"} does not draw confidence limits.",
+        " " = "Use {.code layout = \"sparkbar\"} or {.code \"small_multiples\"}
+               to show them."
+      ))
+    }
     plot <- switch(
       layout,
       dumbbell = .islh_trend_dumbbell(
