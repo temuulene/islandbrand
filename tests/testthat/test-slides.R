@@ -308,7 +308,7 @@ test_that("islh_trend_plot() refuses data it would draw wrongly", {
   expect_error(islh_trend_plot(data, zero = "maybe"), "auto")
 })
 
-test_that("islh_bar_compare() highlights comparators and sorts bars", {
+test_that("islh_bar_compare() uses fixed HSDA/comparator colours and sorts bars", {
   local_font_off()
   trends <- islh_example_trends()
   latest <- trends[trends$period == 2024 & trends$level != "LHA", ]
@@ -317,7 +317,16 @@ test_that("islh_bar_compare() highlights comparators and sorts bars", {
   fills <- stats::setNames(bars$fill, levels(plot$data$.area)[bars$x])
   expect_equal(unname(fills["Island Health"]), islh_hex("blue", 20))
   expect_equal(unname(fills["British Columbia"]), islh_hex("grey", 45))
-  expect_equal(unname(fills["South Vancouver Island"]), islh_hex("blue", 80))
+  expect_equal(unname(fills["South Vancouver Island"]), islh_hex("blue", 45))
+  expect_equal(unname(fills["Central Vancouver Island"]), islh_hex("fern", 45))
+  expect_equal(unname(fills["North Vancouver Island"]), islh_hex("thistle", 50))
+
+  # area_colours = FALSE mutes non-comparator bars to Blue 80.
+  muted <- islh_bar_compare(latest, area_colours = FALSE)
+  mbars <- ggplot2::layer_data(muted, 1)
+  mfills <- stats::setNames(mbars$fill, levels(muted$data$.area)[mbars$x])
+  expect_equal(unname(mfills["South Vancouver Island"]), islh_hex("blue", 80))
+
   # Across, the highest is at the top: the last level.
   expect_equal(
     utils::tail(levels(plot$data$.area), 1),

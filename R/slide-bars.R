@@ -1,10 +1,14 @@
-#' Compare areas in a bar chart with the comparators highlighted
+#' Compare areas in a bar chart with fixed brand colours
 #'
 #' One bar per area, sorted by value, with each value written at the end of
 #' its bar. Island Health and British Columbia keep their fixed colours, Blue
-#' 20 and Grey 45, and every other area is a light brand blue, so the
-#' comparators stand out without a legend. With no comparator in the data,
-#' every bar is Blue 45.
+#' 20 and Grey 45. Recognized Island Health areas (HSDAs and LHAs) keep their
+#' fixed HSDA colours by default (South in Blue 45, Central in Fern 45, North
+#' in Thistle 50), matching [islh_trend_plot()] across every slide. Set
+#' `area_colours = FALSE` to draw every non-comparator bar in light Blue 80
+#' instead. For non-area groups (such as counts by year or leading causes),
+#' bars take Blue 45 when no comparator is present, or Blue 80 alongside a
+#' comparator.
 #'
 #' The same function draws counts by year (`area = year`, `format = "count"`,
 #' `sort = FALSE`, `horizontal = FALSE`) and ranked causes
@@ -15,8 +19,8 @@
 #' @param data A data frame with one row per area (and facet).
 #' @param value Value column.
 #' @param area Area or group column.
-#' @param comparators Groups drawn in their fixed colours. Names are matched
-#'   as [islh_area_name()] matches them. Use `character()` for none.
+#' @param comparators Groups drawn in their fixed comparator colours. Names are
+#'   matched as [islh_area_name()] matches them. Use `character()` for none.
 #' @param lower,upper Optional confidence-limit columns, drawn as error bars.
 #'   Give both or neither.
 #' @param facet Optional column for small multiples, such as a year.
@@ -25,6 +29,12 @@
 #' @param sort Sort bars from highest to lowest. With `FALSE`, bars keep
 #'   factor-level order, or the order of the data.
 #' @param horizontal Draw bars across, which leaves room for long area names.
+#' @param area_colours If `TRUE` (the default), recognized Island Health areas
+#'   take their fixed HSDA colours (South Blue 45, Central Fern 45, North
+#'   Thistle 50). Set `FALSE` to mute all non-comparator bars to Blue 80.
+#' @param area_names How area names are written on the axis: `"short"`
+#'   (`"Central Island"`, `"BC"`), `"official"` (`"Central Vancouver Island"`,
+#'   `"British Columbia"`), or `"as_is"` (exact strings from `data`).
 #' @param title,subtitle,caption Plot labels. On a slide, make the title the
 #'   takeaway.
 #' @param value_title Title for the value axis. Left out by default.
@@ -42,7 +52,7 @@
 #'   latest,
 #'   lower = lower,
 #'   upper = upper,
-#'   title = "Central Island has the highest rate"
+#'   title = "Central and North Island lead in 2024"
 #' )
 #' \dontshow{if (is.null(.islh_example_font)) rm("font", envir = getFromNamespace(".islh_state", "islandbrand")) else assign("font", .islh_example_font, envir = getFromNamespace(".islh_state", "islandbrand")); rm(.islh_example_font)}
 #'
@@ -58,6 +68,8 @@ islh_bar_compare <- function(
   format = c("rate", "percent", "count"),
   sort = TRUE,
   horizontal = TRUE,
+  area_colours = TRUE,
+  area_names = c("short", "official", "as_is"),
   title = NULL,
   subtitle = NULL,
   caption = NULL,
@@ -69,6 +81,8 @@ islh_bar_compare <- function(
   fmt <- .islh_value_format(format)
   sort <- .islh_check_flag(sort, "sort")
   horizontal <- .islh_check_flag(horizontal, "horizontal")
+  area_colours <- .islh_check_flag(area_colours, "area_colours")
+  area_names <- match.arg(area_names)
   base_size <- .islh_check_size(base_size)
   comparators <- .islh_check_comparators(comparators)
   for (arg in c("title", "subtitle", "caption", "value_title")) {
@@ -120,9 +134,11 @@ islh_bar_compare <- function(
   df$.area <- factor(df$.area, levels = if (horizontal) rev(levels) else levels)
 
   styles <- .islh_group_styles(levels, comparators)
-  # Light Blue 80 lets the comparators stand out. With none to highlight, as
-  # for counts by year, the bars take Blue 45, which reaches the 3:1 contrast
-  # a meaningful graphic needs against white.
+  # Comparators keep their fixed colours (Island Health Blue 20, BC Grey 45).
+  # Recognized Island Health areas keep their HSDA colours when area_colours is
+  # TRUE so bar charts match trend charts across the deck; non-area bars stay
+  # uniform (Blue 80 beside comparators, or Blue 45 on their own for 3:1
+  # contrast).
   other <- if (any(styles$role == "comparator")) {
     islh_hex("blue", 80)
   } else {
@@ -130,6 +146,11 @@ islh_bar_compare <- function(
   }
   fills <- ifelse(styles$role == "comparator", styles$colour, other)
   fills <- stats::setNames(fills, styles$level)
+  if (area_colours && any(styles$role == "area")) {
+    focus <- .islh_subject_focus_colours(styles)
+    area_levels <- styles$level[styles$role == "area"]
+    fills[area_levels] <- unname(focus[area_levels])
+  }
 
   # Each label sits past the end of its bar and its error bar: right of (or
   # above) a positive bar, left of (or below) a negative one.
@@ -148,6 +169,17 @@ islh_bar_compare <- function(
   df$.hjust <- if (horizontal) ifelse(negative, 1.15, -0.15) else 0.5
   df$.vjust <- if (horizontal) 0.5 else ifelse(negative, 1.5, -0.5)
   label_pt <- base_size * 0.92
+
+  axis_labels <- stats::setNames(
+    vapply(
+      levels,
+      .islh_display_name,
+      character(1),
+      area_names = area_names,
+      USE.NAMES = FALSE
+    ),
+    levels
+  )
 
   plot <- ggplot2::ggplot(df, ggplot2::aes(x = .data$.area, y = .data$.value)) +
     ggplot2::geom_col(
@@ -178,6 +210,7 @@ islh_bar_compare <- function(
       colour = islh_hex("grey", 15),
       family = .islh_font()
     ) +
+    ggplot2::scale_x_discrete(labels = axis_labels) +
     ggplot2::scale_fill_manual(values = fills, guide = "none") +
     ggplot2::scale_y_continuous(
       labels = fmt$axis,

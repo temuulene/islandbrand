@@ -2,7 +2,7 @@
 % Please edit documentation in R/slide-bars.R
 \name{islh_bar_compare}
 \alias{islh_bar_compare}
-\title{Compare areas in a bar chart with the comparators highlighted}
+\title{Compare areas in a bar chart with fixed brand colours}
 \usage{
 islh_bar_compare(
   data,
@@ -15,6 +15,8 @@ islh_bar_compare(
   format = c("rate", "percent", "count"),
   sort = TRUE,
   horizontal = TRUE,
+  area_colours = TRUE,
+  area_names = c("short", "official", "as_is"),
   title = NULL,
   subtitle = NULL,
   caption = NULL,
@@ -29,8 +31,8 @@ islh_bar_compare(
 
 \item{area}{Area or group column.}
 
-\item{comparators}{Groups drawn in their fixed colours. Names are matched
-as \code{\link[=islh_area_name]{islh_area_name()}} matches them. Use \code{character()} for none.}
+\item{comparators}{Groups drawn in their fixed comparator colours. Names are
+matched as \code{\link[=islh_area_name]{islh_area_name()}} matches them. Use \code{character()} for none.}
 
 \item{lower, upper}{Optional confidence-limit columns, drawn as error bars.
 Give both or neither.}
@@ -45,6 +47,14 @@ factor-level order, or the order of the data.}
 
 \item{horizontal}{Draw bars across, which leaves room for long area names.}
 
+\item{area_colours}{If \code{TRUE} (the default), recognized Island Health areas
+take their fixed HSDA colours (South Blue 45, Central Fern 45, North
+Thistle 50). Set \code{FALSE} to mute all non-comparator bars to Blue 80.}
+
+\item{area_names}{How area names are written on the axis: \code{"short"}
+(\code{"Central Island"}, \code{"BC"}), \code{"official"} (\code{"Central Vancouver Island"},
+\code{"British Columbia"}), or \code{"as_is"} (exact strings from \code{data}).}
+
 \item{title, subtitle, caption}{Plot labels. On a slide, make the title the
 takeaway.}
 
@@ -58,9 +68,13 @@ A ggplot object.
 \description{
 One bar per area, sorted by value, with each value written at the end of
 its bar. Island Health and British Columbia keep their fixed colours, Blue
-20 and Grey 45, and every other area is a light brand blue, so the
-comparators stand out without a legend. With no comparator in the data,
-every bar is Blue 45.
+20 and Grey 45. Recognized Island Health areas (HSDAs and LHAs) keep their
+fixed HSDA colours by default (South in Blue 45, Central in Fern 45, North
+in Thistle 50), matching \code{\link[=islh_trend_plot]{islh_trend_plot()}} across every slide. Set
+\code{area_colours = FALSE} to draw every non-comparator bar in light Blue 80
+instead. For non-area groups (such as counts by year or leading causes),
+bars take Blue 45 when no comparator is present, or Blue 80 alongside a
+comparator.
 }
 \details{
 The same function draws counts by year (\code{area = year}, \code{format = "count"},
@@ -95,7 +109,7 @@ islh_bar_compare(
   latest,
   lower = lower,
   upper = upper,
-  title = "Central Island has the highest rate"
+  title = "Central and North Island lead in 2024"
 )
 \dontshow{if (is.null(.islh_example_font)) rm("font", envir = getFromNamespace(".islh_state", "islandbrand")) else assign("font", .islh_example_font, envir = getFromNamespace(".islh_state", "islandbrand")); rm(.islh_example_font)}
 

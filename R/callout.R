@@ -37,6 +37,9 @@
 #' @param higher_is `"neutral"`, `"better"` or `"worse"`. Sets the arrow's
 #'   colour.
 #' @param base_size Base font size in points.
+#' @param width Optional tile width in inches, used to wrap long comparison
+#'   notes when saving wider than `"phs_callout"` (4 inches). With `NULL`,
+#'   notes wrap to fit a `"phs_callout"` tile.
 #'
 #' @return A ggplot object.
 #'
@@ -76,10 +79,14 @@ islh_stat_callout <- function(
   per = NULL,
   unit = NULL,
   higher_is = c("neutral", "better", "worse"),
-  base_size = 13
+  base_size = 13,
+  width = NULL
 ) {
   higher_is <- match.arg(higher_is)
   base_size <- .islh_check_size(base_size)
+  if (!is.null(width)) {
+    width <- .islh_check_dimension(width, "width")
+  }
 
   if (is.data.frame(value)) {
     row <- value
@@ -183,6 +190,7 @@ islh_stat_callout <- function(
   }
 
   note <- NULL
+  n_note_lines <- 0L
   if (!is.null(reference)) {
     who <- if (is.null(reference_label)) "the comparison" else reference_label
     ref_text <- write(reference)
@@ -225,23 +233,32 @@ islh_stat_callout <- function(
         ")"
       )
     }
-    # A tile saved at "phs_callout" is about 190 points wide once text is
-    # scaled. A note that would run past its edge wraps onto a second line,
-    # which grows upwards from the bottom of the tile.
-    # The tile's width does not grow with `base_size`, so the limit is a
-    # fixed 170 points whatever the text size.
+    # A tile saved at "phs_callout" is about 170 points wide for text. When the
+    # caller supplies a larger tile width in inches, wrap to that width instead
+    # so wide tiles do not fold notes unnecessarily onto narrow stacked lines.
+    wrap_limit <- if (is.null(width)) 170 else width * 72 * 0.84
     note_pt <- base_size * 0.85
     note_width <- .islh_text_width_pt(note, note_pt)
-    if (note_width > 170) {
-      chars <- floor(nchar(note) * 170 / note_width)
+    if (note_width > wrap_limit) {
+      chars <- floor(nchar(note) * wrap_limit / note_width)
       note <- paste(strwrap(note, width = max(chars, 12L)), collapse = "\n")
     }
+    n_note_lines <- length(strsplit(note, "\n", fixed = TRUE)[[1]])
   }
+
+  # Allocate vertical slots proportionally to each element's font size and
+  # wrapped line count so text never collides when base_size grows or notes
+  # wrap onto multiple lines.
+  slots <- .islh_callout_layout(
+    has_label = !is.null(label),
+    has_unit = !is.null(unit),
+    n_note_lines = n_note_lines
+  )
 
   ink <- islh_hex("blue", 20)
   arrow_colour <- .islh_callout_arrow_colour(direction, higher_is)
   has_arrow <- !is.null(direction)
-  number_x <- if (has_arrow) 0.23 else 0.06
+  number_x <- if (has_arrow) 0.22 else 0.06
 
   # Windows plot panes find the brand font only once it is registered, as
   # theme_islh() does.
@@ -250,11 +267,11 @@ islh_stat_callout <- function(
     ggplot2::annotate(
       "text",
       x = number_x,
-      y = 0.55,
+      y = slots$num_y,
       label = write(value),
       hjust = 0,
       vjust = 0.5,
-      size = base_size * 2.6 / ggplot2::.pt,
+      size = base_size * 2.4 / ggplot2::.pt,
       fontface = "bold",
       colour = ink,
       family = .islh_font()
@@ -264,9 +281,10 @@ islh_stat_callout <- function(
       ggplot2::annotate(
         "text",
         x = 0.06,
-        y = 0.88,
+        y = slots$label_y,
         label = label,
         hjust = 0,
+        vjust = 0.5,
         size = base_size / ggplot2::.pt,
         fontface = "bold",
         colour = islh_hex("grey", 25),
@@ -278,10 +296,11 @@ islh_stat_callout <- function(
       ggplot2::annotate(
         "text",
         x = number_x,
-        y = 0.3,
+        y = slots$unit_y,
         label = unit,
         hjust = 0,
-        size = base_size * 0.85 / ggplot2::.pt,
+        vjust = 0.5,
+        size = base_size * 0.82 / ggplot2::.pt,
         colour = islh_hex("grey", 30),
         family = .islh_font()
       )
@@ -291,12 +310,12 @@ islh_stat_callout <- function(
       ggplot2::annotate(
         "text",
         x = 0.06,
-        y = 0.05,
+        y = slots$note_y,
         label = note,
         hjust = 0,
         vjust = 0,
         lineheight = 0.95,
-        size = base_size * 0.85 / ggplot2::.pt,
+        size = base_size * 0.82 / ggplot2::.pt,
         colour = islh_hex("grey", 25),
         family = .islh_font()
       )
@@ -304,7 +323,11 @@ islh_stat_callout <- function(
   if (has_arrow) {
     plot <- plot +
       ggplot2::geom_polygon(
-        data = .islh_callout_arrow(direction),
+        data = .islh_callout_arrow(
+          direction,
+          middle = slots$num_y,
+          half_h = slots$arrow_half_h
+        ),
         ggplot2::aes(x = .data$x, y = .data$y, group = .data$part),
         fill = arrow_colour,
         colour = NA
@@ -323,40 +346,72 @@ islh_stat_callout <- function(
         fill = islh_hex("blue", 96),
         colour = NA
       ),
-      plot.margin = ggplot2::margin(4, 4, 4, 4)
+      plot.margin = ggplot2::margin(8, 10, 8, 10)
     )
+}
+
+# Proportional vertical positions in [0.06, 0.94] so callout elements scale
+# cleanly across font sizes and multi-line comparison notes without overlap.
+.islh_callout_layout <- function(has_label, has_unit, n_note_lines) {
+  w_label <- if (has_label) 1.05 else 0
+  g_top <- if (has_label) 0.5 else 0
+  w_num <- 2.4
+  g_mid <- if (has_unit) 0.2 else 0
+  w_unit <- if (has_unit) 0.85 else 0
+  g_bot <- if (n_note_lines > 0L) 0.75 else 0
+  w_note <- if (n_note_lines > 0L) 0.9 * n_note_lines else 0
+
+  total <- w_label + g_top + w_num + g_mid + w_unit + g_bot + w_note
+  top <- 0.94
+  bot <- 0.06
+  scale <- (top - bot) / total
+
+  cursor <- top
+  label_y <- cursor - (w_label / 2) * scale
+  cursor <- cursor - (w_label + g_top) * scale
+  num_y <- cursor - (w_num / 2) * scale
+  arrow_half_h <- min(0.095, 0.35 * w_num * scale)
+  cursor <- cursor - (w_num + g_mid) * scale
+  unit_y <- cursor - (w_unit / 2) * scale
+
+  list(
+    label_y = label_y,
+    num_y = num_y,
+    unit_y = unit_y,
+    note_y = bot,
+    arrow_half_h = arrow_half_h
+  )
 }
 
 # An up or down triangle, or an equals sign, in the tile's 0-1 space, left of
 # the number.
-.islh_callout_arrow <- function(direction) {
-  # The tile is 1.6 times as wide as it is tall, so a triangle 0.12 wide
-  # and 0.18 tall has a base a little wider than its height.
+.islh_callout_arrow <- function(direction, middle = 0.55, half_h = 0.09) {
   left <- 0.06
-  right <- 0.18
-  middle <- 0.55
+  right <- 0.17
   if (direction == "higher") {
     return(data.frame(
       x = c(left, right, (left + right) / 2),
-      y = c(middle - 0.09, middle - 0.09, middle + 0.09),
+      y = c(middle - half_h, middle - half_h, middle + half_h),
       part = 1L
     ))
   }
   if (direction == "lower") {
     return(data.frame(
       x = c(left, right, (left + right) / 2),
-      y = c(middle + 0.09, middle + 0.09, middle - 0.09),
+      y = c(middle + half_h, middle + half_h, middle - half_h),
       part = 1L
     ))
   }
+  bar_h <- half_h * 0.28
+  offset <- half_h * 0.65
   bar <- function(y, part) {
     data.frame(
       x = c(left, right, right, left),
-      y = c(y - 0.025, y - 0.025, y + 0.025, y + 0.025),
+      y = c(y - bar_h, y - bar_h, y + bar_h, y + bar_h),
       part = part
     )
   }
-  rbind(bar(middle + 0.06, 1L), bar(middle - 0.06, 2L))
+  rbind(bar(middle + offset, 1L), bar(middle - offset, 2L))
 }
 
 .islh_callout_arrow_colour <- function(direction, higher_is) {
