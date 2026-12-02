@@ -17,6 +17,8 @@ navbar:
           href: articles/islandbrand.html
         - text: Surveillance figures
           href: articles/surveillance.html
+        - text: Figures for the PHS update deck
+          href: articles/slides.html
         - text: Writing reports
           href: articles/reports.html
         - text: Interactive HTML reports
@@ -30,6 +32,7 @@ articles:
   - title: Figures
     contents:
       - surveillance
+      - slides
   - title: Reports
     contents:
       - reports
@@ -78,6 +81,24 @@ reference:
       - scale_y_islh_count
       - islh_save_plot
       - islh_example_plot
+
+  - title: Slide figures
+    desc: >
+      Standard figures for slide decks such as the population health status
+      update. Each takes one long table of areas, periods and values, gives
+      Island Health and British Columbia the same colours every time, and
+      writes numbers with the same rounding.
+    contents:
+      - islh_trend_plot
+      - islh_bar_compare
+      - islh_age_sex_bars
+      - islh_season_plot
+      - islh_share_bars
+      - islh_stat_callout
+      - islh_label_rate
+      - islh_area_name
+      - islh_pptx_place
+      - islh_example_trends
 
   - title: Maps
     desc: >

@@ -3,31 +3,36 @@
     Code
       exports
     Output
-       [1] "coord_islh_map"            "islh_area_labels"         
-       [3] "islh_areas"                "islh_brand"               
-       [5] "islh_brand_yml"            "islh_caption"             
-       [7] "islh_check"                "islh_check_project"       
-       [9] "islh_create_report"        "islh_epi_curve"           
-      [11] "islh_example_data"         "islh_example_lha"         
-      [13] "islh_example_plot"         "islh_flextable"           
-      [15] "islh_font_family"          "islh_gt"                  
-      [17] "islh_gtsummary_flex"       "islh_gtsummary_gt"        
-      [19] "islh_help"                 "islh_hex"                 
-      [21] "islh_install_deps"         "islh_logo"                
-      [23] "islh_plotly"               "islh_reactable"           
-      [25] "islh_reference_docx"       "islh_reset"               
-      [27] "islh_save_plot"            "islh_setup"               
-      [29] "islh_update_project"       "islh_use_brand"           
-      [31] "islh_use_quarto"           "islh_version"             
-      [33] "scale_color_islh"          "scale_color_islh_area"    
-      [35] "scale_color_islh_ordinal"  "scale_color_islh_signal"  
-      [37] "scale_colour_islh"         "scale_colour_islh_area"   
-      [39] "scale_colour_islh_ordinal" "scale_colour_islh_signal" 
-      [41] "scale_fill_islh"           "scale_fill_islh_area"     
-      [43] "scale_fill_islh_b"         "scale_fill_islh_ordinal"  
-      [45] "scale_fill_islh_signal"    "scale_y_islh_count"       
-      [47] "theme_islh"                "theme_islh_map"           
-      [49] "with_islh"                
+       [1] "coord_islh_map"            "islh_age_sex_bars"        
+       [3] "islh_area_labels"          "islh_area_name"           
+       [5] "islh_areas"                "islh_bar_compare"         
+       [7] "islh_brand"                "islh_brand_yml"           
+       [9] "islh_caption"              "islh_check"               
+      [11] "islh_check_project"        "islh_create_report"       
+      [13] "islh_epi_curve"            "islh_example_data"        
+      [15] "islh_example_lha"          "islh_example_plot"        
+      [17] "islh_example_trends"       "islh_flextable"           
+      [19] "islh_font_family"          "islh_gt"                  
+      [21] "islh_gtsummary_flex"       "islh_gtsummary_gt"        
+      [23] "islh_help"                 "islh_hex"                 
+      [25] "islh_install_deps"         "islh_label_pct"           
+      [27] "islh_label_rate"           "islh_logo"                
+      [29] "islh_plotly"               "islh_pptx_place"          
+      [31] "islh_reactable"            "islh_reference_docx"      
+      [33] "islh_reset"                "islh_save_plot"           
+      [35] "islh_season_plot"          "islh_setup"               
+      [37] "islh_share_bars"           "islh_stat_callout"        
+      [39] "islh_trend_plot"           "islh_update_project"      
+      [41] "islh_use_brand"            "islh_use_quarto"          
+      [43] "islh_version"              "scale_color_islh"         
+      [45] "scale_color_islh_area"     "scale_color_islh_ordinal" 
+      [47] "scale_color_islh_signal"   "scale_colour_islh"        
+      [49] "scale_colour_islh_area"    "scale_colour_islh_ordinal"
+      [51] "scale_colour_islh_signal"  "scale_fill_islh"          
+      [53] "scale_fill_islh_area"      "scale_fill_islh_b"        
+      [55] "scale_fill_islh_ordinal"   "scale_fill_islh_signal"   
+      [57] "scale_y_islh_count"        "theme_islh"               
+      [59] "theme_islh_map"            "with_islh"                
 
 # islh_help prints a grouped quick reference
 
@@ -79,9 +84,24 @@
         islh_gtsummary_flex(tbl)      a gtsummary table, for Word
         both fill the text width; use width = 0.6 for a narrower table
       
-      SAVING A FIGURE
+      SLIDES  one long table: area, period, value, lower, upper
+        islh_trend_plot(data)         lines with Island Health and BC, labelled
+        islh_bar_compare(data)        areas sorted, comparators highlighted
+        islh_age_sex_bars(data)       bars by age group and sex
+        islh_season_plot(data)        one line per season, this one darkest
+        islh_share_bars(data)         100% stacked shares
+        islh_stat_callout(value)      a big-number tile with its comparison
+        islh_label_rate(x)            422.27 -> "422.3"
+        islh_label_pct(x)             0.732 -> "73%", 0.074 -> "7.4%"
+        islh_area_name(x, "short")    "Central Vancouver Island" -> short name
+        islh_example_trends()         simulated rates to practise with
+      
+      SAVING A FIGURE  insert at 100%; never stretch
         islh_save_plot("figure.png")  standard report size
         islh_save_plot("f.png", preset = "slide")
+        islh_save_plot("f.png", preset = "phs_wide")   PHS deck: also phs_half,
+                                      phs_third and phs_callout
+        islh_pptx_place(deck, "f.png", frame = "Content Placeholder 2")
       
       STARTING A REPORT
         islh_create_report("my-report", format = "docx")

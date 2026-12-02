@@ -1,5 +1,55 @@
 # islandbrand (development version)
 
+## Slide figures
+
+New functions for slide decks, built for the population health status (PHS)
+update. Each takes one long table with `area`, `period`, `value`, `lower` and
+`upper` columns, and returns a ggplot.
+
+* `islh_trend_plot()` draws trend lines with Island Health and British
+  Columbia in fixed colours and names each line at its end with its latest
+  value. With more than five lines it draws small multiples instead, saying
+  so: one panel per area, sorted by latest value, with the other areas in
+  grey for context. Local health areas sit in one tinted row per HSDA, with
+  a key giving Island Health's and BC's latest values (`layout = "hsda"`,
+  which needs patchwork).
+* `islh_bar_compare()` draws sorted bars by area with the comparators
+  highlighted and each value written at the end of its bar.
+* `islh_age_sex_bars()`, `islh_season_plot()` and `islh_share_bars()` draw
+  bars by age group and sex, one line per season with the current season
+  darkest, and 100% stacked shares.
+* Comparators other than Island Health and BC, such as `"Canada"` or a
+  `"Total"` row, are drawn as dark long-dashed reference lines and
+  highlighted bars.
+* `islh_stat_callout()` draws a big-number tile with its comparison and a
+  direction arrow, from `islandepi::islh_compare_reference()` or from
+  numbers. Missing fields in the row count as absent, `type = "count"` is
+  read, and a long comparison wraps onto two lines.
+* `islh_label_rate()` and `islh_label_pct()` round every number the same
+  way: rates to one decimal place, percentages to whole numbers or one
+  decimal place below 10%, with halves rounded away from zero as Excel does.
+* `islh_pptx_place()` puts a saved figure on a PowerPoint slide at its own
+  size, centred in a named frame of the template.
+* `islh_save_plot()` has PHS deck presets: `"phs_wide"` (13 × 6 in),
+  `"phs_half"` (10 × 6 in), `"phs_third"` (6.5 × 6 in) and `"phs_callout"`
+  (4 × 2.5 in). They draw text, lines and points 1.5 times larger, to suit
+  the deck's 20-inch canvas, and the new `text_scale` argument sets this for
+  any preset. Every PNG records its size, so it can be inserted at 100%.
+  Slide figures record the width their layout needs, and saving one much
+  narrower warns, naming a width that fits.
+* `islh_example_trends()` returns simulated rates for every area, to
+  practise with.
+
+## Areas and comparators
+
+* The area scales give Island Health a fixed Blue 20 and British Columbia a
+  fixed Grey 45, at both levels, instead of the missing-data grey and a
+  warning. They also accept the short HSDA names `"South Island"`,
+  `"Central Island"` and `"North Island"`, and `"BC"`.
+* `islh_areas(comparators = TRUE)` lists the two comparators with the areas.
+* `islh_area_name()` writes area names one way, official or short, from any
+  name, code or common spelling.
+
 ## Figures
 
 * `islh_epi_curve()` refuses `labels = "total"` with dodged `fill` groups,

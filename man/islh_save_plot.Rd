@@ -7,10 +7,12 @@
 islh_save_plot(
   filename,
   plot = ggplot2::last_plot(),
-  preset = c("report", "slide", "half_width"),
+  preset = c("report", "slide", "half_width", "phs_wide", "phs_half", "phs_third",
+    "phs_callout"),
   width = NULL,
   height = NULL,
   dpi = NULL,
+  text_scale = NULL,
   bg = "white",
   ...
 )
@@ -20,11 +22,15 @@ islh_save_plot(
 
 \item{plot}{Plot to save.}
 
-\item{preset}{Standard output size: report, slide, or half_width.}
+\item{preset}{Standard output size. See the presets section.}
 
 \item{width, height}{Optional size overrides in inches.}
 
 \item{dpi}{Optional resolution override.}
+
+\item{text_scale}{Optional override for how much larger text, lines and
+points are drawn than the theme sets, such as \code{1.2}. Each preset has its
+own default: 1, or 1.5 for the PHS presets.}
 
 \item{bg}{Background colour.}
 
@@ -34,14 +40,40 @@ islh_save_plot(
 The filename, invisibly.
 }
 \description{
-Save an Island Health plot with a standard size
+Saves a PNG at one of the standard sizes. The file records its own size,
+so PowerPoint and Word place it at the size it was made: insert it at 100\%
+and never stretch it. Stretching changes the text size and can distort it.
 }
+\section{Presets}{
+\tabular{lll}{
+   Preset \tab Size (inches) \tab Use \cr
+   \code{"report"} \tab 6.5 × 4.2 \tab Full text width of a Word or HTML report \cr
+   \code{"slide"} \tab 10 × 5.625 \tab A standard 13.33-inch slide \cr
+   \code{"half_width"} \tab 3.15 × 3.5 \tab One of two figures side by side in a report \cr
+   \code{"phs_wide"} \tab 13 × 6 \tab Wide frame of the PHS update deck \cr
+   \code{"phs_half"} \tab 10 × 6 \tab Half-slide frame of the PHS update deck \cr
+   \code{"phs_third"} \tab 6.5 × 6 \tab Third-slide frame of the PHS update deck \cr
+   \code{"phs_callout"} \tab 4 × 2.5 \tab A number tile from \code{\link[=islh_stat_callout]{islh_stat_callout()}} \cr
+}
+
+
+The population health status (PHS) update deck uses a 20 by 11.25 inch
+canvas, one and a half times a standard slide. Its presets draw text, lines
+and points 1.5 times larger (\code{text_scale = 1.5}), so a figure made with the
+default \code{theme_islh(base_size = 13)} shows tick labels at about 18 points
+on that canvas. A figure made for a report needs no changes: save it again
+with a PHS preset.
+}
+
 \examples{
 \dontshow{.islh_example_font <- get0("font", getFromNamespace(".islh_state", "islandbrand"), inherits = FALSE)
 assign("font", "", envir = getFromNamespace(".islh_state", "islandbrand"))}
 if (requireNamespace("ragg", quietly = TRUE)) {
   path <- tempfile(fileext = ".png")
   islh_save_plot(path, islh_example_plot(), preset = "half_width")
+
+  # The same figure for the half-slide frame of the PHS update deck.
+  islh_save_plot(path, islh_example_plot(), preset = "phs_half")
   saved <- file.exists(path)
   unlink(path)
   saved

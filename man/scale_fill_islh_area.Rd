@@ -47,6 +47,13 @@ the official names, such as \code{"Greater Nanaimo"}, or the codes, such as
 which groups LHAs by HSDA.
 }
 \details{
+Island Health and British Columbia have fixed colours at both levels, so a
+trend line for either looks the same on every slide: Island Health in
+Blue 20, the dark blue of the brand's titles, and British Columbia in
+Grey 45. The scales also accept the short HSDA names \code{"South Island"},
+\code{"Central Island"} and \code{"North Island"}, and \code{"BC"} for British Columbia.
+\code{\link[=islh_area_name]{islh_area_name()}} converts between the long and short forms.
+
 A value that matches no area is drawn in \code{na.value}, with a warning naming
 it.
 

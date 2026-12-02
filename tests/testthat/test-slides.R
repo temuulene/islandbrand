@@ -1,0 +1,373 @@
+local_font_off <- function(env = parent.frame()) {
+  old <- get0("font", .islh_state, inherits = FALSE)
+  assign("font", "", envir = .islh_state)
+  withr::defer(
+    if (is.null(old)) {
+      rm("font", envir = .islh_state)
+    } else {
+      assign("font", old, envir = .islh_state)
+    },
+    envir = env
+  )
+}
+
+comparison_rows <- function() {
+  trends <- islh_example_trends()
+  trends[trends$area %in% c("Island Health", "British Columbia"), ]
+}
+
+test_that("islh_example_trends() is complete and adds up", {
+  trends <- islh_example_trends()
+  expect_equal(nrow(trends), 190L)
+  expect_named(
+    trends,
+    c(
+      "area",
+      "level",
+      "hsda",
+      "period",
+      "cases",
+      "population",
+      "value",
+      "lower",
+      "upper"
+    )
+  )
+  lha <- trends[trends$level == "LHA" & trends$period == 2024, ]
+  islh <- trends[trends$level == "Island Health" & trends$period == 2024, ]
+  expect_equal(sum(lha$cases), islh$cases)
+  expect_true(all(trends$lower <= trends$value & trends$value <= trends$upper))
+})
+
+test_that("islh_trend_plot() fixes comparator colours and labels line ends", {
+  local_font_off()
+  plot <- islh_trend_plot(comparison_rows())
+  expect_s3_class(plot, "ggplot")
+  built <- ggplot2::ggplot_build(plot)
+
+  lines <- built$data[[which(vapply(
+    plot$layers,
+    function(l) inherits(l$geom, "GeomLine"),
+    logical(1)
+  ))]]
+  expect_setequal(
+    unique(lines$colour),
+    c(islh_hex("blue", 20), islh_hex("grey", 45))
+  )
+  expect_setequal(unique(lines$linetype), c("solid", "22"))
+
+  text <- built$data[[which(vapply(
+    plot$layers,
+    function(l) inherits(l$geom, "GeomText"),
+    logical(1)
+  ))]]
+  expect_setequal(
+    text$label,
+    c("Island Health: 534.4", "British Columbia: 448.4")
+  )
+  expect_true(all(.islh_contrast_ratio(text$colour, "#FFFFFF") >= 4.5))
+  # No legend: the lines are named at their ends.
+  expect_equal(plot$theme$legend.position, "none")
+})
+
+test_that("islh_trend_plot() accepts short names and other column names", {
+  local_font_off()
+  data <- data.frame(
+    yr = rep(2020:2022, 2),
+    place = rep(c("BC", "Central Island"), each = 3),
+    rate = c(10, 11, 12, 14, 15, 16)
+  )
+  plot <- islh_trend_plot(data, x = yr, y = rate, group = place)
+  built <- ggplot2::ggplot_build(plot)
+  colours <- unique(built$data[[1]]$colour)
+  hsda <- islh_areas("hsda")
+  expect_setequal(colours, c(islh_hex("grey", 45), hsda$line_colour[2]))
+})
+
+test_that("many lines become small multiples, and say so", {
+  local_font_off()
+  trends <- islh_example_trends()
+  lha <- trends[trends$level %in% c("LHA", "Island Health"), ]
+  expect_message(
+    plot <- islh_trend_plot(lha, layout = "small_multiples"),
+    NA
+  )
+  built <- ggplot2::ggplot_build(plot)
+  expect_equal(nlevels(built$layout$layout$PANEL), 14L)
+  # 14 panels: 5 columns, 3 rows.
+  expect_equal(max(built$layout$layout$COL), 5L)
+  expect_equal(max(built$layout$layout$ROW), 3L)
+
+  # Panels run from the highest latest value to the lowest.
+  latest <- lha[lha$period == 2024 & lha$level == "LHA", ]
+  expected <- latest$area[order(-latest$value)]
+  expect_equal(levels(built$layout$layout$.panel), expected)
+
+  # Each panel has the 13 other areas in grey, Island Health as itself, and
+  # its own area in its colour.
+  context <- ggplot2::layer_data(plot, 1)
+  expect_equal(unique(context$colour), islh_hex("grey", 85))
+  expect_equal(length(unique(context$group[context$PANEL == 1])), 13L)
+  comps <- ggplot2::layer_data(plot, 2)
+  expect_equal(unique(comps$colour), islh_hex("blue", 20))
+  expect_match(plot$labels$caption, "Dark blue line: Island Health")
+
+  values <- ggplot2::layer_data(plot, 5)
+  expect_equal(nrow(values), 14L)
+  expect_true("773.6" %in% values$label)
+})
+
+test_that("local health areas fall into one row per HSDA", {
+  skip_if_not_installed("patchwork")
+  local_font_off()
+  trends <- islh_example_trends()
+  lha <- trends[
+    trends$level %in% c("LHA", "Island Health", "British Columbia"),
+  ]
+  expect_message(
+    plot <- islh_trend_plot(lha, y_title = "Rate per 100,000"),
+    "one row per HSDA"
+  )
+  expect_s3_class(plot, "patchwork")
+  # A key, then South, Central and North.
+  expect_length(plot, 4L)
+  rows <- lapply(2:4, function(i) plot[[i]])
+  expect_equal(
+    vapply(
+      rows,
+      function(row) nlevels(row$layers[[1]]$data$.panel),
+      integer(1)
+    ),
+    c(4L, 6L, 4L)
+  )
+  expect_equal(
+    vapply(rows, function(row) row$labels$y, character(1)),
+    c("South\nIsland", "Central\nIsland", "North\nIsland")
+  )
+  # Every row shares one value axis.
+  limits <- lapply(rows, function(row) row$scales$get_scales("y")$limits)
+  expect_true(all(vapply(limits, identical, logical(1), limits[[1]])))
+  expect_equal(plot$patches$annotation$subtitle, "Rate per 100,000")
+  # Panels sort within their row.
+  central <- levels(rows[[2]]$layers[[1]]$data$.panel)
+  expect_equal(central[1], "Alberni/Clayoquot")
+
+  path <- withr::local_tempfile(fileext = ".png")
+  skip_if_not_installed("ragg")
+  expect_no_warning(islh_save_plot(path, plot, preset = "phs_wide", dpi = 40))
+
+  groups <- data.frame(
+    period = rep(1:2, 6),
+    area = rep(letters[1:6], each = 2),
+    value = 1
+  )
+  expect_error(islh_trend_plot(groups, layout = "hsda"), "local health area")
+})
+
+test_that("layout can be chosen, and lines refuse too many groups", {
+  local_font_off()
+  data <- comparison_rows()
+  expect_error(
+    islh_trend_plot(data, layout = "small_multiples"),
+    "at least one group"
+  )
+  plot <- islh_trend_plot(
+    data,
+    comparators = "Island Health",
+    layout = "small_multiples"
+  )
+  expect_equal(levels(plot$layers[[1]]$data$.panel), "British Columbia")
+  expect_match(plot$labels$caption, "Dark blue line")
+
+  groups <- data.frame(
+    period = rep(1:3, 8),
+    area = rep(paste("Group", 1:8), each = 3),
+    value = 1:24
+  )
+  expect_error(islh_trend_plot(groups, layout = "lines"), "too many")
+  plot <- islh_trend_plot(groups, layout = "small_multiples", sort = FALSE)
+  built <- ggplot2::ggplot_build(plot)
+  expect_equal(levels(built$layout$layout$.panel), paste("Group", 1:8))
+  expect_match(plot$labels$caption, "the other groups")
+
+  groups$set <- rep(c("a", "b"), each = 12)
+  plot <- islh_trend_plot(groups, facet = set)
+  expect_equal(nlevels(ggplot2::ggplot_build(plot)$layout$layout$PANEL), 2L)
+  expect_error(
+    islh_trend_plot(groups, facet = set, layout = "small_multiples"),
+    "one panel per group"
+  )
+})
+
+test_that("islh_trend_plot() spreads labels that would overlap", {
+  labels <- .islh_spread_labels(c(10, 10.1, 10.2, 50), gap = 2)
+  expect_true(all(diff(sort(labels)) >= 2 - 1e-9))
+  expect_equal(labels[4], 50)
+  expect_equal(mean(labels[1:3]), mean(c(10, 10.1, 10.2)))
+})
+
+test_that("islh_trend_plot() handles period labels and percentages", {
+  local_font_off()
+  data <- data.frame(
+    period = rep(c("2021/22", "2022/23", "2023/24"), 2),
+    area = rep(c("Island Health", "British Columbia"), each = 3),
+    value = c(0.70, 0.72, 0.732, 0.64, 0.65, 0.653)
+  )
+  plot <- islh_trend_plot(data, format = "percent")
+  text <- ggplot2::layer_data(plot, 4)
+  expect_setequal(text$label, c("Island Health: 73%", "British Columbia: 65%"))
+  expect_error(
+    islh_trend_plot(transform(data, value = value * 100), format = "percent"),
+    "divide them"
+  )
+})
+
+test_that("islh_trend_plot() refuses data it would draw wrongly", {
+  data <- comparison_rows()
+  expect_error(islh_trend_plot(rbind(data, data[1, ])), "more than one row")
+  expect_error(islh_trend_plot(data, lower = lower), "both")
+  expect_error(islh_trend_plot(data, max_lines = 6), "5 or fewer")
+  expect_error(islh_trend_plot(data, y = area), "numeric")
+  expect_error(islh_trend_plot(data[0, ]), "at least one row")
+  expect_error(islh_trend_plot(data, x = nonsense), "not found")
+})
+
+test_that("islh_bar_compare() highlights comparators and sorts bars", {
+  local_font_off()
+  trends <- islh_example_trends()
+  latest <- trends[trends$period == 2024 & trends$level != "LHA", ]
+  plot <- islh_bar_compare(latest, lower = lower, upper = upper)
+  bars <- ggplot2::layer_data(plot, 1)
+  fills <- stats::setNames(bars$fill, levels(plot$data$.area)[bars$x])
+  expect_equal(unname(fills["Island Health"]), islh_hex("blue", 20))
+  expect_equal(unname(fills["British Columbia"]), islh_hex("grey", 45))
+  expect_equal(unname(fills["South Vancouver Island"]), islh_hex("blue", 80))
+  # Across, the highest is at the top: the last level.
+  expect_equal(
+    utils::tail(levels(plot$data$.area), 1),
+    "Central Vancouver Island"
+  )
+  # Values are written with one decimal place.
+  expect_equal(
+    plot$data$.label[plot$data$.area == "Central Vancouver Island"],
+    "580.5"
+  )
+})
+
+test_that("islh_age_sex_bars() keeps sex colours fixed", {
+  local_font_off()
+  rates <- data.frame(
+    age_group = rep(c("0-19", "20+"), each = 2),
+    sex = rep(c("M", "F"), times = 2),
+    value = c(1, 2, 3, 4)
+  )
+  plot <- islh_age_sex_bars(rates)
+  bars <- ggplot2::layer_data(plot, 1)
+  expect_equal(levels(plot$data$.sex), c("F", "M"))
+  expect_setequal(
+    unique(bars$fill),
+    c(islh_hex("cedar", 50), islh_hex("blue", 50))
+  )
+  expect_error(islh_age_sex_bars(rbind(rates, rates[1, ])), "more than one row")
+})
+
+test_that("islh_season_plot() makes the current season darkest", {
+  local_font_off()
+  seasons <- expand.grid(
+    season_week = 1:5,
+    season = c("2023-24", "2024-25", "2025-26")
+  )
+  seasons$value <- seq_len(nrow(seasons))
+  plot <- islh_season_plot(seasons)
+  lines <- ggplot2::layer_data(plot, 1)
+  current <- lines$colour[lines$group == 3][1]
+  expect_equal(current, islh_hex("blue", 20))
+  expect_true(all(
+    lines$colour[lines$group != 3] %in%
+      islh_hex("grey", c(60, 65, 70, 75, 80, 85))
+  ))
+  text <- ggplot2::layer_data(plot, 3)
+  expect_setequal(text$label, c("2024-25", "2025-26: 15"))
+
+  dated <- data.frame(season_week = Sys.Date(), season = "a", value = 1)
+  expect_error(islh_season_plot(dated), "calendar date")
+  expect_error(islh_season_plot(seasons, current = "1999"), "one season")
+})
+
+test_that("islh_share_bars() writes shares in readable colours", {
+  local_font_off()
+  cases <- data.frame(
+    period = rep(2024:2025, each = 3),
+    category = rep(c("A", "B", "C"), 2),
+    value = c(70, 26, 4, 50, 25, 25)
+  )
+  plot <- islh_share_bars(cases)
+  expect_equal(plot$data$.share[1:3], c(0.70, 0.26, 0.04))
+  text <- ggplot2::layer_data(plot, 2)
+  # 4% is below the default minimum, so it is not written.
+  expect_setequal(stats::na.omit(text$label), c("70%", "26%", "50%", "25%"))
+  fills <- .islh_pal_lines()[1:3]
+  expect_true(all(
+    pmax(
+      .islh_contrast_ratio("#FFFFFF", fills),
+      .islh_contrast_ratio(islh_hex("grey", 10), fills)
+    ) >=
+      4.5
+  ))
+  expect_error(islh_share_bars(transform(cases, value = -value)), "negative")
+  many <- data.frame(period = 1, category = letters[1:6], value = 1)
+  expect_error(islh_share_bars(many), "at most 5")
+})
+
+test_that("islh_stat_callout() builds the comparison sentence", {
+  local_font_off()
+  # Long notes wrap onto two lines; compare their words.
+  labels_of <- function(plot) {
+    labels <- unlist(lapply(plot$layers, function(layer) {
+      layer$aes_params$label
+    }))
+    gsub("\n", " ", labels, fixed = TRUE)
+  }
+  rate <- islh_stat_callout(
+    data.frame(
+      value = 532.3,
+      reference_value = 449.1,
+      direction = "higher",
+      reference_name = "British Columbia",
+      type = "rate",
+      per = 100000
+    ),
+    label = "Island Health"
+  )
+  expect_contains(
+    labels_of(rate),
+    c("532.3", "Island Health", "per 100,000", "19% higher than BC (449.1)")
+  )
+  pct <- islh_stat_callout(
+    0.732,
+    reference = 0.653,
+    direction = "higher",
+    reference_label = "British Columbia",
+    format = "percent"
+  )
+  expect_contains(labels_of(pct), c("73%", "7.9 points higher than BC (65%)"))
+  twice <- islh_stat_callout(10, reference = 4, direction = "higher")
+  expect_contains(labels_of(twice), "2.5 times the comparison (4.0)")
+  similar <- islh_stat_callout(41.2, reference = 40.1, direction = "similar")
+  expect_contains(labels_of(similar), "Similar to the comparison (40.1)")
+
+  expect_equal(
+    .islh_callout_arrow_colour("higher", "better"),
+    islh_brand("success")
+  )
+  expect_equal(
+    .islh_callout_arrow_colour("higher", "worse"),
+    islh_brand("danger")
+  )
+  expect_equal(
+    .islh_callout_arrow_colour("lower", "neutral"),
+    islh_hex("grey", 35)
+  )
+  expect_error(islh_stat_callout(1, direction = "up"), "higher")
+  expect_error(islh_stat_callout(data.frame(value = 1:2)), "one-row")
+})

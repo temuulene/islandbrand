@@ -319,3 +319,83 @@ test_that("islh_area_labels adds layers that draw on an LHA map", {
 
   expect_error(islh_area_labels(size = 0), class = "islh_error")
 })
+
+test_that("Island Health and BC have fixed colours at both levels", {
+  for (level in c("lha", "hsda")) {
+    areas <- islh_areas(level, comparators = TRUE)
+    comparators <- areas[
+      areas$name %in% c("Island Health", "British Columbia"),
+    ]
+    expect_equal(
+      comparators$colour,
+      c(islh_hex("blue", 20), islh_hex("grey", 45))
+    )
+    expect_true(all(is.na(comparators$code)))
+    # Lines and labels on the comparators reach the WCAG text minimum.
+    expect_true(all(
+      .islh_contrast_ratio(comparators$line_colour, "#FFFFFF") >= 4.5
+    ))
+    expect_true(all(
+      .islh_contrast_ratio(comparators$label_colour, comparators$colour) >= 4.5
+    ))
+  }
+  expect_equal(nrow(islh_areas()), 14L)
+  expect_error(islh_areas(comparators = NA), "TRUE or FALSE")
+})
+
+test_that("area scales colour comparators and short names quietly", {
+  data <- data.frame(
+    year = rep(1:2, 5),
+    area = rep(
+      c("Island Health", "BC", "South Island", "Central Island", "43"),
+      each = 2
+    ),
+    value = 1:10
+  )
+  plot <- ggplot2::ggplot(data, ggplot2::aes(year, value, colour = area)) +
+    ggplot2::geom_line() +
+    scale_colour_islh_area("hsda")
+  expect_no_warning(built <- ggplot2::ggplot_build(plot))
+  colours <- unique(built$data[[1]][c("colour", "group")])
+  hsda <- islh_areas("hsda", comparators = TRUE)
+  expect_setequal(colours$colour, hsda$line_colour)
+})
+
+test_that("an unknown area still warns, naming comparators in the hint", {
+  plot <- ggplot2::ggplot(
+    data.frame(x = 1, y = 1, area = "Atlantis"),
+    ggplot2::aes(x, y, colour = area)
+  ) +
+    ggplot2::geom_point() +
+    scale_colour_islh_area()
+  expect_warning(ggplot2::ggplot_build(plot), "comparator")
+})
+
+test_that("islh_area_name() writes names one way", {
+  expect_equal(
+    islh_area_name(c(
+      "Central Island",
+      "424",
+      "BC",
+      "south vancouver island",
+      NA
+    )),
+    c(
+      "Central Vancouver Island",
+      "Greater Nanaimo",
+      "British Columbia",
+      "South Vancouver Island",
+      NA
+    )
+  )
+  expect_equal(
+    islh_area_name(
+      factor(c("Central Vancouver Island", "British Columbia", "Comox Valley")),
+      "short"
+    ),
+    c("Central Island", "BC", "Comox Valley")
+  )
+  expect_warning(out <- islh_area_name("Atlantis"), "left as written")
+  expect_equal(out, "Atlantis")
+  expect_error(islh_area_name(1), "character")
+})
