@@ -2,10 +2,10 @@
   n <- .islh_check_count(n, "n", call = NULL)
 
   values <- c(
-    islh_hex("blue", 50),
+    islh_hex("blue", 35),
+    islh_hex("thistle", 60),
+    islh_hex("fern", 40),
     islh_hex("cedar", 60),
-    islh_hex("thistle", 50),
-    islh_hex("fern", 50),
     islh_hex("grey", 45)
   )
 

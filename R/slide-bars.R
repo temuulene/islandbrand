@@ -213,9 +213,10 @@ islh_bar_compare <- function(
 #' Draw bars by age group and sex
 #'
 #' Bars for each age group, side by side for each sex, with values written
-#' above them. Sex keeps the same colour on every slide: female Cedar 50,
-#' male Blue 50, and a total, if present, Grey 45. Other categories take
-#' Thistle 50 and Fern 45.
+#' above them. Sex keeps the same colour on every slide: female Thistle 55,
+#' male Blue 35, and a total, if present, Grey 45. Separating lightness keeps
+#' female and male distinct in greyscale and colour-blind vision. Other
+#' categories take Fern 40, Cedar 60 and Thistle 30.
 #'
 #' @param data A data frame with one row per age group and sex.
 #' @param age Age group column. Groups are drawn in factor-level order, or in
@@ -419,14 +420,14 @@ islh_age_sex_bars <- function(
 .islh_sex_colours <- function(levels, call = rlang::caller_env()) {
   role <- .islh_sex_role(levels)
   colour <- character(length(levels))
-  colour[role == "female"] <- islh_hex("cedar", 50)
-  colour[role == "male"] <- islh_hex("blue", 50)
+  colour[role == "female"] <- islh_hex("thistle", 55)
+  colour[role == "male"] <- islh_hex("blue", 35)
   colour[role == "total"] <- islh_hex("grey", 45)
   others <- which(role == "other")
   spare <- c(
-    islh_hex("thistle", 50),
-    islh_hex("fern", 45),
-    islh_hex("cedar", 30)
+    islh_hex("fern", 40),
+    islh_hex("cedar", 60),
+    islh_hex("thistle", 30)
   )
   if (length(others) > length(spare)) {
     .islh_abort(

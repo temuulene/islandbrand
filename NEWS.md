@@ -7,17 +7,20 @@ update. Each takes one long table with `area`, `period`, `value`, `lower` and
 `upper` columns, and returns a ggplot.
 
 * `islh_trend_plot()` draws trend lines with Island Health and British
-  Columbia in fixed colours and names each line at its end with its latest
-  value. With more than five lines it draws small multiples instead, saying
-  so: one panel per area, sorted by latest value, with the other areas in
-  grey for context. Local health areas sit in one tinted row per HSDA, with
-  a key giving Island Health's and BC's latest values (`layout = "hsda"`,
-  which needs patchwork).
+  Columbia in fixed colours, short end labels (`area_names = "short"`),
+  auto-framed y axes (`zero = "auto"`), and dodged end-year confidence
+  whiskers when three or more lines are shown (`ci = "auto"`, `"ribbon"`,
+  `"end"` or `"none"`). With more than five lines it defaults to an HSDA
+  spotlight plot (`layout = "hsda_spotlight"`) for local health areas or a
+  connected dot plot (`layout = "dumbbell"`) for other groups, and lets
+  callers choose `"hsda_spotlight"`, `"dumbbell"`, `"sparkbar"`,
+  `"small_multiples"` (with a light min-max range band and two-line panel
+  headers), `"hsda"` or `"lines"`.
 * `islh_bar_compare()` draws sorted bars by area with the comparators
   highlighted and each value written at the end of its bar.
 * `islh_age_sex_bars()`, `islh_season_plot()` and `islh_share_bars()` draw
-  bars by age group and sex, one line per season with the current season
-  darkest, and 100% stacked shares.
+  bars by age group and sex (female in Thistle 55, male in Blue 35), one
+  line per season with the current season darkest, and 100% stacked shares.
 * Comparators other than Island Health and BC, such as `"Canada"` or a
   `"Total"` row, are drawn as dark long-dashed reference lines and
   highlighted bars.
@@ -40,13 +43,19 @@ update. Each takes one long table with `area`, `period`, `value`, `lower` and
 * `islh_example_trends()` returns simulated rates for every area, to
   practise with.
 
-## Areas and comparators
+## Areas, palettes and comparators
 
+* Qualitative and slide palettes now lead with Blue, Thistle and Fern before
+  Cedar, so two- and three-category charts use Thistle and Fern as secondary
+  colours. Central Vancouver Island uses Fern in `islh_areas()` and the area
+  scales (South in Blue, Central in Fern, North in Thistle).
 * The area scales give Island Health a fixed Blue 20 and British Columbia a
   fixed Grey 45, at both levels, instead of the missing-data grey and a
   warning. They also accept the short HSDA names `"South Island"`,
   `"Central Island"` and `"North Island"`, and `"BC"`.
 * `islh_areas(comparators = TRUE)` lists the two comparators with the areas.
+* The minimum `ggplot2` version is now 3.5.2, which exports `is_ggplot()`
+  that current `patchwork` needs for the sparkbar and HSDA rows layouts.
 * `islh_area_name()` writes area names one way, official or short, from any
   name, code or common spelling.
 

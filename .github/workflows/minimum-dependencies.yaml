@@ -57,9 +57,9 @@ jobs:
             )
           }
           if (Sys.getenv("FLOOR") == "hard") {
-            # ggplot2 3.5.0 imports packages, such as tibble, that the current
+            # ggplot2 3.5.2 imports packages, such as tibble, that the current
             # release does not, so install what it needs as well.
-            pin("ggplot2", "3.5.0", dependencies = c("Depends", "Imports"))
+            pin("ggplot2", "3.5.2", dependencies = c("Depends", "Imports"))
           } else {
             pin("flextable", "0.9.10")
             pin("gtsummary", "2.0.3")
@@ -68,7 +68,7 @@ jobs:
         shell: Rscript {0}
         run: |
           pins <- if (Sys.getenv("FLOOR") == "hard") {
-            c(ggplot2 = "3.5.0")
+            c(ggplot2 = "3.5.2")
           } else {
             c(flextable = "0.9.10", gtsummary = "2.0.3")
           }

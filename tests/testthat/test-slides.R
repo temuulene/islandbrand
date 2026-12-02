@@ -63,11 +63,24 @@ test_that("islh_trend_plot() fixes comparator colours and labels line ends", {
   ))]]
   expect_setequal(
     text$label,
+    c("Island Health: 534.4", "BC: 448.4")
+  )
+  # Official names remain available on demand.
+  official <- islh_trend_plot(comparison_rows(), area_names = "official")
+  off_text <- ggplot2::ggplot_build(official)$data[[which(vapply(
+    official$layers,
+    function(l) inherits(l$geom, "GeomText"),
+    logical(1)
+  ))]]
+  expect_setequal(
+    off_text$label,
     c("Island Health: 534.4", "British Columbia: 448.4")
   )
   expect_true(all(.islh_contrast_ratio(text$colour, "#FFFFFF") >= 4.5))
   # No legend: the lines are named at their ends.
   expect_equal(plot$theme$legend.position, "none")
+  # Auto zero frames rates sitting well above zero instead of wasting space.
+  expect_gt(built$layout$panel_params[[1]]$y.range[1], 300)
 })
 
 test_that("islh_trend_plot() accepts short names and other column names", {
@@ -84,49 +97,91 @@ test_that("islh_trend_plot() accepts short names and other column names", {
   expect_setequal(colours, c(islh_hex("grey", 45), hsda$line_colour[2]))
 })
 
-test_that("many lines become small multiples, and say so", {
+test_that("many LHA lines default to hsda_spotlight and support all LHA layouts", {
   local_font_off()
   trends <- islh_example_trends()
-  lha <- trends[trends$level %in% c("LHA", "Island Health"), ]
+  lha <- trends[
+    trends$level %in% c("LHA", "Island Health", "British Columbia"),
+  ]
+
+  # Default ("auto") draws a 3-panel HSDA spotlight plot with a message.
   expect_message(
-    plot <- islh_trend_plot(lha, layout = "small_multiples"),
+    spot_auto <- islh_trend_plot(lha, y_title = "Rate per 100,000"),
+    "hsda_spotlight"
+  )
+  expect_s3_class(spot_auto, "ggplot")
+  expect_false(inherits(spot_auto, "patchwork"))
+  built_auto <- ggplot2::ggplot_build(spot_auto)
+  expect_equal(nlevels(built_auto$layout$layout$PANEL), 3L)
+
+  # Dumbbell grouped by HSDA and flat ranked dumbbell without HSDA grouping.
+  dumb <- islh_trend_plot(lha, layout = "dumbbell", y_title = "Rate per 100,000")
+  expect_s3_class(dumb, "ggplot")
+  built_dumb <- ggplot2::ggplot_build(dumb)
+  expect_equal(nlevels(built_dumb$layout$layout$.hsda), 3L)
+
+  flat_dumb <- islh_trend_plot(lha, layout = "dumbbell", group_by = "none")
+  expect_s3_class(flat_dumb, "ggplot")
+  expect_equal(nrow(flat_dumb$data), 14L)
+
+  # Redesigned small multiples: aligned grid, min-max band, two-line headers.
+  expect_message(
+    sm <- islh_trend_plot(lha, layout = "small_multiples", group_by = "none"),
     NA
   )
-  built <- ggplot2::ggplot_build(plot)
+  built <- ggplot2::ggplot_build(sm)
   expect_equal(nlevels(built$layout$layout$PANEL), 14L)
-  # 14 panels: 5 columns, 3 rows.
   expect_equal(max(built$layout$layout$COL), 5L)
   expect_equal(max(built$layout$layout$ROW), 3L)
 
-  # Panels run from the highest latest value to the lowest.
   latest <- lha[lha$period == 2024 & lha$level == "LHA", ]
   expected <- latest$area[order(-latest$value)]
   expect_equal(levels(built$layout$layout$.panel), expected)
+  expect_match(sm$labels$caption, "Shaded band")
+  expect_match(sm$labels$caption, "Dark blue: Island Health")
 
-  # Each panel has the 13 other areas in grey, Island Health as itself, and
-  # its own area in its colour.
-  context <- ggplot2::layer_data(plot, 1)
-  expect_equal(unique(context$colour), islh_hex("grey", 85))
-  expect_equal(length(unique(context$group[context$PANEL == 1])), 13L)
-  comps <- ggplot2::layer_data(plot, 2)
-  expect_equal(unique(comps$colour), islh_hex("blue", 20))
-  expect_match(plot$labels$caption, "Dark blue line: Island Health")
+  # Legacy peer-lines context remains available.
+  sm_lines <- islh_trend_plot(
+    lha,
+    layout = "small_multiples",
+    context = "lines"
+  )
+  expect_match(sm_lines$labels$caption, "Grey lines")
 
-  values <- ggplot2::layer_data(plot, 5)
-  expect_equal(nrow(values), 14L)
-  expect_true("773.6" %in% values$label)
+  # 3-panel HSDA spotlight highlights extremes or named areas.
+  spot <- islh_trend_plot(lha, layout = "hsda_spotlight")
+  built_spot <- ggplot2::ggplot_build(spot)
+  expect_equal(nlevels(built_spot$layout$layout$PANEL), 3L)
+  spot_named <- islh_trend_plot(
+    lha,
+    layout = "hsda_spotlight",
+    highlight = c("Alberni/Clayoquot", "Greater Victoria")
+  )
+  expect_s3_class(spot_named, "ggplot")
 })
 
-test_that("local health areas fall into one row per HSDA", {
+test_that("sparkbar and hsda row layouts render cleanly with patchwork", {
   skip_if_not_installed("patchwork")
   local_font_off()
   trends <- islh_example_trends()
   lha <- trends[
     trends$level %in% c("LHA", "Island Health", "British Columbia"),
   ]
-  expect_message(
-    plot <- islh_trend_plot(lha, y_title = "Rate per 100,000"),
-    "one row per HSDA"
+
+  spark <- islh_trend_plot(
+    lha,
+    lower = lower,
+    upper = upper,
+    layout = "sparkbar",
+    y_title = "Rate per 100,000"
+  )
+  expect_s3_class(spark, "patchwork")
+  expect_length(spark, 2L)
+
+  plot <- islh_trend_plot(
+    lha,
+    layout = "hsda",
+    y_title = "Rate per 100,000"
   )
   expect_s3_class(plot, "patchwork")
   # A key, then South, Central and North.
@@ -144,17 +199,16 @@ test_that("local health areas fall into one row per HSDA", {
     vapply(rows, function(row) row$labels$y, character(1)),
     c("South\nIsland", "Central\nIsland", "North\nIsland")
   )
-  # Every row shares one value axis.
   limits <- lapply(rows, function(row) row$scales$get_scales("y")$limits)
   expect_true(all(vapply(limits, identical, logical(1), limits[[1]])))
   expect_equal(plot$patches$annotation$subtitle, "Rate per 100,000")
-  # Panels sort within their row.
   central <- levels(rows[[2]]$layers[[1]]$data$.panel)
   expect_equal(central[1], "Alberni/Clayoquot")
 
   path <- withr::local_tempfile(fileext = ".png")
   skip_if_not_installed("ragg")
   expect_no_warning(islh_save_plot(path, plot, preset = "phs_wide", dpi = 40))
+  expect_no_warning(islh_save_plot(path, spark, preset = "phs_wide", dpi = 40))
 
   groups <- data.frame(
     period = rep(1:2, 6),
@@ -162,6 +216,10 @@ test_that("local health areas fall into one row per HSDA", {
     value = 1
   )
   expect_error(islh_trend_plot(groups, layout = "hsda"), "local health area")
+  expect_error(
+    islh_trend_plot(groups, layout = "hsda_spotlight"),
+    "local health area"
+  )
 })
 
 test_that("layout can be chosen, and lines refuse too many groups", {
@@ -177,7 +235,7 @@ test_that("layout can be chosen, and lines refuse too many groups", {
     layout = "small_multiples"
   )
   expect_equal(levels(plot$layers[[1]]$data$.panel), "British Columbia")
-  expect_match(plot$labels$caption, "Dark blue line")
+  expect_match(plot$labels$caption, "Dark blue")
 
   groups <- data.frame(
     period = rep(1:3, 8),
@@ -185,7 +243,12 @@ test_that("layout can be chosen, and lines refuse too many groups", {
     value = 1:24
   )
   expect_error(islh_trend_plot(groups, layout = "lines"), "too many")
-  plot <- islh_trend_plot(groups, layout = "small_multiples", sort = FALSE)
+  plot <- islh_trend_plot(
+    groups,
+    layout = "small_multiples",
+    context = "lines",
+    sort = FALSE
+  )
   built <- ggplot2::ggplot_build(plot)
   expect_equal(levels(built$layout$layout$.panel), paste("Group", 1:8))
   expect_match(plot$labels$caption, "the other groups")
@@ -195,7 +258,7 @@ test_that("layout can be chosen, and lines refuse too many groups", {
   expect_equal(nlevels(ggplot2::ggplot_build(plot)$layout$layout$PANEL), 2L)
   expect_error(
     islh_trend_plot(groups, facet = set, layout = "small_multiples"),
-    "one panel per group"
+    "arranges the groups itself"
   )
 })
 
@@ -206,7 +269,7 @@ test_that("islh_trend_plot() spreads labels that would overlap", {
   expect_equal(mean(labels[1:3]), mean(c(10, 10.1, 10.2)))
 })
 
-test_that("islh_trend_plot() handles period labels and percentages", {
+test_that("islh_trend_plot() handles period labels, percentages and CI modes", {
   local_font_off()
   data <- data.frame(
     period = rep(c("2021/22", "2022/23", "2023/24"), 2),
@@ -215,11 +278,23 @@ test_that("islh_trend_plot() handles period labels and percentages", {
   )
   plot <- islh_trend_plot(data, format = "percent")
   text <- ggplot2::layer_data(plot, 4)
-  expect_setequal(text$label, c("Island Health: 73%", "British Columbia: 65%"))
+  expect_setequal(text$label, c("Island Health: 73%", "BC: 65%"))
   expect_error(
     islh_trend_plot(transform(data, value = value * 100), format = "percent"),
     "divide them"
   )
+
+  # 5 lines with lower/upper default to end-year whiskers instead of ribbons.
+  trends <- islh_example_trends()
+  hsda <- trends[trends$level != "LHA", ]
+  auto_ci <- islh_trend_plot(hsda, lower = lower, upper = upper)
+  geoms <- vapply(auto_ci$layers, function(l) class(l$geom)[1], character(1))
+  expect_true("GeomErrorbar" %in% geoms)
+  expect_false("GeomRibbon" %in% geoms)
+
+  rib <- islh_trend_plot(hsda, lower = lower, upper = upper, ci = "ribbon")
+  r_geoms <- vapply(rib$layers, function(l) class(l$geom)[1], character(1))
+  expect_true("GeomRibbon" %in% r_geoms)
 })
 
 test_that("islh_trend_plot() refuses data it would draw wrongly", {
@@ -230,6 +305,7 @@ test_that("islh_trend_plot() refuses data it would draw wrongly", {
   expect_error(islh_trend_plot(data, y = area), "numeric")
   expect_error(islh_trend_plot(data[0, ]), "at least one row")
   expect_error(islh_trend_plot(data, x = nonsense), "not found")
+  expect_error(islh_trend_plot(data, zero = "maybe"), "auto")
 })
 
 test_that("islh_bar_compare() highlights comparators and sorts bars", {
@@ -266,7 +342,7 @@ test_that("islh_age_sex_bars() keeps sex colours fixed", {
   expect_equal(levels(plot$data$.sex), c("F", "M"))
   expect_setequal(
     unique(bars$fill),
-    c(islh_hex("cedar", 50), islh_hex("blue", 50))
+    c(islh_hex("thistle", 55), islh_hex("blue", 35))
   )
   expect_error(islh_age_sex_bars(rbind(rates, rates[1, ])), "more than one row")
 })
@@ -371,3 +447,201 @@ test_that("islh_stat_callout() builds the comparison sentence", {
   expect_error(islh_stat_callout(1, direction = "up"), "higher")
   expect_error(islh_stat_callout(data.frame(value = 1:2)), "one-row")
 })
+
+test_that("qualitative and line palettes separate lightness for colour vision", {
+  qual <- .islh_pal_qualitative(5)
+  lines <- .islh_pal_lines()
+  expected <- c(
+    islh_hex("blue", 35),
+    islh_hex("thistle", 60),
+    islh_hex("fern", 40),
+    islh_hex("cedar", 60)
+  )
+  expect_equal(qual[1:4], expected)
+  expect_equal(lines[1:4], expected)
+  expect_true(all(.islh_contrast_ratio(qual, "#FFFFFF") >= 3))
+  expect_true(all(.islh_contrast_ratio(lines, "#FFFFFF") >= 3))
+})
+
+test_that("end-year confidence whiskers dodge apart when intervals overlap", {
+  local_font_off()
+  trends <- islh_example_trends()
+  hsda <- trends[trends$level != "LHA", ]
+  plot <- islh_trend_plot(hsda, lower = lower, upper = upper)
+  eb_idx <- which(vapply(
+    plot$layers,
+    function(l) inherits(l$geom, "GeomErrorbar"),
+    logical(1)
+  ))
+  expect_length(eb_idx, 1L)
+  eb <- ggplot2::layer_data(plot, eb_idx)
+  # Central, North and Island Health overlap at 2024, so at least 2 distinct
+  # x columns are used instead of stacking every whisker at x = 2024.
+  expect_gte(length(unique(round(eb$x, 4))), 2L)
+})
+
+test_that("auto-layout message only suggests layouts that work on the data", {
+  local_font_off()
+  trends <- islh_example_trends()
+  lha <- trends[trends$level != "HSDA", ]
+  msgs_lha <- character()
+  withCallingHandlers(
+    islh_trend_plot(lha),
+    message = function(m) {
+      msgs_lha <<- c(msgs_lha, conditionMessage(m))
+      invokeRestart("muffleMessage")
+    }
+  )
+  joined_lha <- paste(msgs_lha, collapse = " ")
+  expect_match(joined_lha, "hsda_spotlight")
+  expect_match(joined_lha, "dumbbell")
+  expect_no_match(joined_lha, '"lines"')
+
+  other <- data.frame(
+    period = rep(2020:2024, each = 6),
+    area = rep(paste("Group", 1:6), 5),
+    value = seq_len(30)
+  )
+  msgs_other <- character()
+  withCallingHandlers(
+    islh_trend_plot(other),
+    message = function(m) {
+      msgs_other <<- c(msgs_other, conditionMessage(m))
+      invokeRestart("muffleMessage")
+    }
+  )
+  joined_other <- paste(msgs_other, collapse = " ")
+  expect_match(joined_other, "dumbbell")
+  expect_match(joined_other, "sparkbar")
+  expect_no_match(joined_other, "hsda_spotlight")
+  expect_no_match(joined_other, '"lines"')
+})
+
+test_that("dumbbell, sparkbar and spotlight value labels use knockout backgrounds", {
+  local_font_off()
+  trends <- islh_example_trends()
+  lha <- trends[trends$level != "HSDA", ]
+  db <- islh_trend_plot(lha, layout = "dumbbell")
+  expect_true(any(vapply(
+    db$layers,
+    function(l) inherits(l$geom, "GeomLabel"),
+    logical(1)
+  )))
+
+  sp <- islh_trend_plot(lha, layout = "hsda_spotlight")
+  expect_true(any(vapply(
+    sp$layers,
+    function(l) inherits(l$geom, "GeomLabel"),
+    logical(1)
+  )))
+
+  skip_if_not_installed("patchwork")
+  sb <- islh_trend_plot(lha, layout = "sparkbar", lower = lower, upper = upper)
+  expect_true(any(vapply(
+    sb[[2]]$layers,
+    function(l) inherits(l$geom, "GeomLabel"),
+    logical(1)
+  )))
+})
+
+test_that("age-sex spare categories use colour-vision-safe Fern 40 and Cedar 60", {
+  cols <- .islh_sex_colours(c("Female", "Male", "Another gender", "Unknown"))
+  expect_equal(
+    unname(cols),
+    c(
+      islh_hex("thistle", 55),
+      islh_hex("blue", 35),
+      islh_hex("fern", 40),
+      islh_hex("cedar", 60)
+    )
+  )
+})
+
+test_that("hsda_spotlight uses HSDA colours for both highest and lowest areas", {
+  local_font_off()
+  trends <- islh_example_trends()
+  lha <- trends[trends$level != "HSDA", ]
+  plot <- islh_trend_plot(lha, layout = "hsda_spotlight")
+  # Layer 3 is the highlighted spotlight lines.
+  spot_cols <- unique(ggplot2::layer_data(plot, 3)$colour)
+  expect_setequal(spot_cols, unname(.islh_hsda_focus_colours()))
+  expect_false(islh_hex("grey", 25) %in% spot_cols)
+})
+
+test_that("layouts without confidence limits inform when lower/upper are passed", {
+  local_font_off()
+  trends <- islh_example_trends()
+  lha <- trends[trends$level != "HSDA", ]
+  expect_message(
+    islh_trend_plot(lha, lower = lower, upper = upper, layout = "hsda_spotlight"),
+    "sparkbar"
+  )
+  expect_message(
+    islh_trend_plot(lha, lower = lower, upper = upper, layout = "dumbbell"),
+    "sparkbar"
+  )
+  expect_no_message(
+    islh_trend_plot(
+      lha,
+      lower = lower,
+      upper = upper,
+      layout = "hsda_spotlight",
+      ci = "none"
+    )
+  )
+})
+
+test_that("hsda_spotlight warns when a highlight name does not match", {
+  local_font_off()
+  trends <- islh_example_trends()
+  lha <- trends[trends$level != "HSDA", ]
+  expect_warning(
+    islh_trend_plot(
+      lha,
+      layout = "hsda_spotlight",
+      highlight = c("Comox Vally", "Oceanside")
+    ),
+    "Comox Vally"
+  )
+})
+
+test_that("hsda row key shows each HSDA colour rather than a single blue line", {
+  local_font_off()
+  skip_if_not_installed("patchwork")
+  trends <- islh_example_trends()
+  lha <- trends[trends$level != "HSDA", ]
+  plot <- islh_trend_plot(lha, layout = "hsda")
+  key_plot <- plot[[1]]
+  # Patchwork wraps the key ggplot inside wrap_elements().
+  key_obj <- key_plot$patches$plots[[1]]
+  if (is.null(key_obj)) {
+    key_obj <- key_plot
+  }
+  # Also verify the helper directly for its colour entries.
+  parts <- .islh_small_multiples_parts(
+    transform(
+      lha,
+      .x = period,
+      .y = value,
+      .group = as.character(area),
+      .facet = NA
+    ),
+    .islh_group_styles(unique(as.character(lha$area)), c("Island Health", "British Columbia")),
+    .islh_value_format("rate"),
+    sort = TRUE,
+    group_by = "hsda",
+    area_names = "short"
+  )
+  key <- .islh_trend_key(
+    parts,
+    .islh_group_styles(unique(as.character(lha$area)), c("Island Health", "British Columbia")),
+    .islh_value_format("rate"),
+    base_size = 13,
+    context = "range",
+    rows = islh_areas("hsda")$name
+  )
+  keys <- levels(key$data$key)
+  expect_contains(keys, c("South", "Central", "North"))
+  expect_false("This area" %in% keys)
+})
+

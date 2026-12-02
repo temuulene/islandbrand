@@ -51,9 +51,10 @@ packages (`flextable`, `officer`), and Word setup must not require `gt`. A
 staff member writing HTML reports should never be made to install the Word
 stack. Tests enforce both directions.
 
-`ggplot2 (>= 3.5.0)` is a real floor, not caution: the discrete scales call
-`ggplot2::discrete_scale()` without `scale_name`, which was a required argument
-until 3.5.0.
+`ggplot2 (>= 3.5.2)` is a real floor, not caution: the discrete scales call
+`ggplot2::discrete_scale()` without `scale_name` (optional from 3.5.0), and
+ggplot2 3.5.2 exports `is_ggplot()`, which current patchwork needs for the
+sparkbar and HSDA rows layouts.
 
 ## Design rules
 

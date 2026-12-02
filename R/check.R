@@ -51,9 +51,9 @@
 # Minimum versions the package actually relies on. Each was found by running
 # the code against an older release, not by caution:
 #
-# * ggplot2 3.5.0 made `discrete_scale()`'s `scale_name` argument optional. The
-#   discrete scales omit it, so an older ggplot2 fails inside ggplot2 itself
-#   with `argument "scale_name" is missing`.
+# * ggplot2 3.5.0 made `discrete_scale()`'s `scale_name` argument optional, and
+#   ggplot2 3.5.2 exports `is_ggplot()`, which current patchwork needs for the
+#   sparkbar and HSDA rows layouts.
 # * flextable 0.9.10 added the `repeat_headers` Word option that
 #   `islh_flextable()` sets, so an older flextable errors with
 #   `unused argument (repeat_headers = TRUE)`.
@@ -62,7 +62,7 @@
 #   and later, so 2.0.3 is the oldest that works with current packages.
 #   gtsummary is optional, so an older one is skipped, not required.
 .islh_min_versions <- c(
-  ggplot2 = "3.5.0",
+  ggplot2 = "3.5.2",
   flextable = "0.9.10",
   gtsummary = "2.0.3"
 )

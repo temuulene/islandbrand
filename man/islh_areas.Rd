@@ -32,7 +32,7 @@ delivery areas (HSDAs) or 14 local health areas (LHAs), with the codes and
 names used by the BC Data Catalogue.
 }
 \details{
-Each HSDA has its own colour family: Blue for South, Cedar for Central and
+Each HSDA has its own colour family: Blue for South, Fern for Central and
 Thistle for North Vancouver Island. Each LHA takes a different value within
 its HSDA's family, so a figure reads by HSDA at a glance and neighbouring
 LHAs stay distinct on a map. The colours are fixed, so an LHA looks the same

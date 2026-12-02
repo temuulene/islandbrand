@@ -477,7 +477,7 @@ No palette makes 14 areas identifiable by colour alone, so the colours work in
 two levels:
 
 * The health service delivery area picks the colour family: Blue for South,
-  Cedar for Central and Thistle for North Vancouver Island. These are the
+  Fern for Central and Thistle for North Vancouver Island. These are the
   brand's low-signal families, meant for organizing content. Red, Green and
   Orange keep their signal meanings.
 * The LHA picks the shade within the family. Neighbouring LHAs differ by at
@@ -542,7 +542,7 @@ small South and Central Island areas are labelled in a column over the Strait
 of Georgia, each joined to its area by a thin line, so no code crosses a
 border:
 
-```{r lha-map, fig.height=6, fig.alt="Map of Island Health's 14 local health areas, South Island in shades of blue, Central Island in shades of cedar and North Island in shades of thistle. Eight areas carry their code inside; the six small southern and central areas are labelled in a column to the east, each joined to its area by a thin line."}
+```{r lha-map, fig.height=6, fig.alt="Map of Island Health's 14 local health areas, South Island in shades of blue, Central Island in shades of fern and North Island in shades of thistle. Eight areas carry their code inside; the six small southern and central areas are labelled in a column to the east, each joined to its area by a thin line."}
 lha <- merge(
   islh_example_lha(),
   islh_areas(),
