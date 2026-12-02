@@ -6,7 +6,7 @@
 # is organised in two levels:
 #
 # * The health service delivery area (HSDA) picks the colour family. South,
-#   Central and North Vancouver Island take Blue, Cedar and Thistle: low-signal
+#   Central and North Vancouver Island take Blue, Fern and Thistle: low-signal
 #   families, which the brand standard reserves for organising content, with
 #   Blue, the primary family, among them. Red, Green and Orange keep their
 #   signal meanings, and Grey keeps "inactive or unavailable".
@@ -24,8 +24,9 @@
 #
 # * Labels: islh_areas() picks white or Grey 10, whichever contrasts more with
 #   the fill. Every pair reaches 4.5:1, enough for text of any size. South
-#   Vancouver Island is Blue 45 rather than Blue 50 for this reason.
-# * Lines: the lightest fills (value 70) are about 2.3:1 on white, below the
+#   Vancouver Island is Blue 45 rather than Blue 50, and Central is Fern 55
+#   rather than Fern 50, for this reason.
+# * Lines: the lightest fills (value 70) are about 2.2:1 on white, below the
 #   3:1 a line needs to be seen. Lines use a colour 10 values darker than the
 #   fill, which keeps the steps between areas and reaches 3:1 for all of them.
 # * Fills: on a map, areas meet each other more than the page, are outlined,
@@ -40,8 +41,8 @@
     "Central Vancouver Island",
     "North Vancouver Island"
   ),
-  family = c("blue", "cedar", "thistle"),
-  value = c(45, 60, 50),
+  family = c("blue", "fern", "thistle"),
+  value = c(45, 55, 50),
   stringsAsFactors = FALSE
 )
 
@@ -78,7 +79,7 @@
     "Vancouver Island West",
     "Vancouver Island North"
   ),
-  value = c(20, 45, 70, 30, 30, 70, 50, 20, 60, 40, 30, 70, 20, 45),
+  value = c(20, 45, 70, 30, 25, 70, 45, 20, 60, 40, 30, 70, 20, 45),
   stringsAsFactors = FALSE
 )
 
@@ -130,7 +131,7 @@
 #' delivery areas (HSDAs) or 14 local health areas (LHAs), with the codes and
 #' names used by the BC Data Catalogue.
 #'
-#' Each HSDA has its own colour family: Blue for South, Cedar for Central and
+#' Each HSDA has its own colour family: Blue for South, Fern for Central and
 #' Thistle for North Vancouver Island. Each LHA takes a different value within
 #' its HSDA's family, so a figure reads by HSDA at a glance and neighbouring
 #' LHAs stay distinct on a map. The colours are fixed, so an LHA looks the same

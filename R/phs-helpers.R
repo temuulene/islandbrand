@@ -15,10 +15,10 @@
   if (is.null(.islh_state$pal_lines)) {
     .islh_state$pal_lines <- c(
       islh_hex("blue", 45),
-      islh_hex("cedar", 50),
       islh_hex("thistle", 50),
       islh_hex("fern", 45),
-      islh_hex("cedar", 30)
+      islh_hex("cedar", 50),
+      islh_hex("thistle", 30)
     )
   }
   .islh_state$pal_lines
@@ -98,8 +98,8 @@
   if (length(custom) > 0L) {
     spare <- c(
       islh_hex("grey", 25),
-      islh_hex("cedar", 25),
-      islh_hex("thistle", 25)
+      islh_hex("thistle", 25),
+      islh_hex("fern", 25)
     )
     colour[custom] <- spare[(seq_along(custom) - 1L) %% length(spare) + 1L]
     linetype[custom] <- "42"

@@ -14,10 +14,16 @@ islh_trend_plot(
   upper = NULL,
   facet = NULL,
   format = c("rate", "percent", "count"),
-  layout = c("auto", "lines", "small_multiples", "hsda"),
+  layout = c("auto", "lines", "dumbbell", "sparkbar", "small_multiples",
+    "hsda_spotlight", "hsda"),
+  group_by = c("auto", "hsda", "none"),
+  area_names = c("short", "official", "as_is"),
+  ci = c("auto", "ribbon", "end", "none"),
+  context = c("range", "lines", "none"),
+  highlight = "extremes",
   max_lines = 5,
   sort = TRUE,
-  zero = TRUE,
+  zero = "auto",
   title = NULL,
   subtitle = NULL,
   caption = NULL,
@@ -41,8 +47,7 @@ islh_trend_plot(
 so \code{"BC"} finds \code{"British Columbia"}. Comparators not in the data are
 ignored. Use \code{character()} for none.}
 
-\item{lower, upper}{Optional confidence-limit columns, drawn as a light
-band around each line. Give both or neither.}
+\item{lower, upper}{Optional confidence-limit columns. Give both or neither.}
 
 \item{facet}{Optional column that sets the panels of a \code{"lines"} figure,
 such as HSDA. Comparator rows with a missing value in it are drawn in
@@ -51,18 +56,42 @@ every panel.}
 \item{format}{\code{"rate"} for one decimal place, \code{"percent"} for proportions
 from 0 to 1 written as percentages, or \code{"count"} for whole numbers.}
 
-\item{layout}{\code{"auto"}, \code{"lines"}, \code{"small_multiples"} or \code{"hsda"}. See
-the layouts section.}
+\item{layout}{\code{"auto"}, \code{"lines"}, \code{"dumbbell"}, \code{"sparkbar"},
+\code{"small_multiples"}, \code{"hsda_spotlight"} or \code{"hsda"}. See the layouts
+section.}
+
+\item{group_by}{How multi-group layouts (\code{"dumbbell"}, \code{"sparkbar"},
+\code{"small_multiples"}) organise rows or panels: \code{"auto"} groups local health
+areas by HSDA when two or more HSDAs are present, \code{"hsda"} always groups
+local health areas by HSDA, and \code{"none"} keeps one flat sorted list.}
+
+\item{area_names}{How area names are written in labels: \code{"short"}
+(\code{"Central Island"}, \code{"BC"}), \code{"official"} (\code{"Central Vancouver Island"},
+\code{"British Columbia"}), or \code{"as_is"} (exact strings from \code{data}).}
+
+\item{ci}{How confidence limits are drawn in \code{"lines"} when \code{lower} and
+\code{upper} are given: \code{"auto"} draws ribbons for up to two lines and clean
+end-period whiskers for three or more, \code{"ribbon"} always draws ribbons,
+\code{"end"} always draws end-period whiskers, and \code{"none"} hides them.}
+
+\item{context}{Background context in \code{"small_multiples"} and \code{"hsda"}:
+\code{"range"} for one light shaded min-max band across all groups, \code{"lines"}
+for thin grey lines for every other group, or \code{"none"}.}
+
+\item{highlight}{Areas highlighted in \code{"hsda_spotlight"}: \code{"extremes"} for
+the highest and lowest area in each HSDA, \code{"none"}, or a character vector
+of area names to spotlight.}
 
 \item{max_lines}{Most lines in one panel, besides the comparators, from 1
-to 5. With \code{layout = "auto"}, more groups than this give small
-multiples.}
+to 5. With \code{layout = "auto"}, more groups than this switch to
+\code{"dumbbell"}.}
 
-\item{sort}{In small multiples, order the panels from the highest latest
-value to the lowest. With \code{FALSE}, panels keep factor-level order or the
-order of the data.}
+\item{sort}{Order rows or panels from the highest latest value to the
+lowest. With \code{FALSE}, keep factor-level order or the order of the data.}
 
-\item{zero}{Start the value axis at zero.}
+\item{zero}{\code{"auto"} (the default) starts the value axis at zero when values
+sit near zero and frames the data cleanly otherwise; \code{TRUE} always starts
+at zero; \code{FALSE} always frames the data.}
 
 \item{title, subtitle, caption}{Plot labels. On a slide, make the title the
 takeaway.}
@@ -73,7 +102,8 @@ takeaway.}
 }
 \value{
 A ggplot object; add layers and scales in the usual way. With
-\code{layout = "hsda"}, a patchwork of one ggplot per HSDA.
+\code{layout = "sparkbar"} or \code{"hsda"}, a patchwork: change its theme with \code{&},
+as in \code{plot & theme(...)}.
 }
 \description{
 The standard trend figure for slides and reports: one line per area or
@@ -85,16 +115,21 @@ so there is no legend to decode.
 \itemize{
 \item Island Health is Blue 20 and British Columbia a dashed Grey 45, whatever
 else is in the figure. Island Health areas keep their colours from
-\code{\link[=islh_areas]{islh_areas()}}. Other groups, such as age groups, take brand colours in
-order.
-\item Each line ends with a label such as \code{"Island Health: 73.2"}, in the
-line's colour, darkened where needed to reach 4.5:1 on white. Labels that
-would overlap are moved apart, with a short leader to their line.
+\code{\link[=islh_areas]{islh_areas()}} (South in Blue, Central in Fern, North in Thistle). Other
+groups, such as age groups, take brand colours in order (Blue, Thistle,
+Fern, Cedar).
+\item Each line ends with a label such as \code{"Island Health: 534.4"}, in the
+line's colour, darkened where needed to reach 4.5:1 on white. By default,
+short names (\code{"Central Island"}, \code{"BC"}) keep the right margin compact.
 \item Values are written with \code{\link[=islh_label_rate]{islh_label_rate()}} or \code{\link[=islh_label_pct]{islh_label_pct()}}, so the
 figure rounds the same way as every other slide.
+\item With \code{zero = "auto"}, the y axis anchors at zero when values sit near
+zero, and frames the data cleanly when values sit well above zero, so
+trends are not squashed into the top of the slide.
 \item More than \code{max_lines} lines, not counting comparators, cannot be told
-apart in one panel. With \code{layout = "auto"} the figure then becomes small
-multiples, and a message says so. See the layouts section.
+apart in one panel. With \code{layout = "auto"} the figure switches to a
+connected dot plot (\code{"dumbbell"}), and a message lists the other layouts
+you can choose.
 }
 }
 \section{Layouts}{
@@ -104,24 +139,28 @@ multiples, and a message says so. See the layouts section.
 up to five groups besides the comparators, such as the three HSDAs with
 Island Health and BC.
 
-\code{"small_multiples"} gives each group its own small panel, such as one for
-each of the 14 local health areas. The group is drawn in its colour, the
-comparators as they are everywhere else, and every other group as a thin
-grey line for context. Each panel shows the group's latest value at its
-line end, panels share one value axis so they compare at a glance, and
-the caption explains the grey lines. With \code{sort = TRUE} the panels run
-from the highest latest value to the lowest.
+\code{"dumbbell"} draws one horizontal row per group, with an open dot for its
+earliest period, a filled dot for its latest period, a segment joining them,
+the latest value and change on the right, and vertical lines for the
+comparators. Local health areas group by HSDA by default (\code{group_by = "auto"}). It returns a single ggplot.
 
-\code{"hsda"} arranges the small multiples of local health areas in one row per
-HSDA, each row on a light tint of its HSDA's colour family with the HSDA
-named at the left. A key above the rows names the lines and gives Island
-Health's and BC's latest values, and \code{y_title} is shown under the title.
-It needs the patchwork package, and returns a patchwork rather than a
-single ggplot: change its theme with \code{&}, as in \code{plot & theme(...)}.
+\code{"sparkbar"} puts a 10-year sparkline beside each group's latest value (with
+optional confidence whiskers) and vertical comparator lines, aligned row by
+row. Needs the patchwork package.
 
-\code{"auto"}, the default, uses \code{"lines"} up to \code{max_lines} groups. Beyond
-that it uses \code{"hsda"} when every group is a local health area and
-patchwork is installed, and \code{"small_multiples"} otherwise.
+\code{"small_multiples"} gives each group its own small panel in an aligned grid,
+with the group name and latest value on two lines in each panel header, one
+shared value axis, a light range band across all groups (\code{context = "range"}), and the comparators.
+
+\code{"hsda_spotlight"} draws one panel per HSDA with every local health area in
+grey, the comparators as usual, and the highest and lowest areas in each
+HSDA (or the areas named in \code{highlight}) highlighted and labelled.
+
+\code{"hsda"} arranges small multiples of local health areas in one tinted row
+per HSDA, with a key above the rows. Needs the patchwork package.
+
+\code{"auto"}, the default, uses \code{"lines"} up to \code{max_lines} groups and
+\code{"dumbbell"} beyond that.
 }
 
 \section{Data shape}{
@@ -154,23 +193,23 @@ islh_trend_plot(
   y_title = "Rate per 100,000"
 )
 
-# The three HSDAs, with both comparators.
+# The three HSDAs, with end-year confidence whiskers.
 islh_trend_plot(
   trends[trends$level != "LHA", ],
   lower = lower,
   upper = upper
 )
 
-# All 14 local health areas: one small panel each, in a row per HSDA.
+# All 14 local health areas: dumbbell by HSDA (default), or choose another
+# layout such as "small_multiples", "hsda_spotlight" or "sparkbar".
 lha <- trends[trends$level != "HSDA", ]
 islh_trend_plot(
   lha,
   title = "Rates rose in every local health area",
   y_title = "Rate per 100,000"
 )
-
-# The same areas in one grid, sorted by their latest rate.
 islh_trend_plot(lha, layout = "small_multiples")
+islh_trend_plot(lha, layout = "hsda_spotlight")
 \dontshow{if (is.null(.islh_example_font)) rm("font", envir = getFromNamespace(".islh_state", "islandbrand")) else assign("font", .islh_example_font, envir = getFromNamespace(".islh_state", "islandbrand")); rm(.islh_example_font)}
 
 }

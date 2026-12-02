@@ -52,11 +52,11 @@ test_that("each HSDA uses one low-signal family and every fill is dark enough", 
   expect_false(anyNA(found$value))
 
   # The brand standard keeps Red, Green and Orange for signal meanings and
-  # Grey for "inactive"; Blue, Cedar and Thistle organise content.
+  # Grey for "inactive"; Blue, Fern and Thistle organise content.
   families <- tapply(found$family, lha$hsda, unique)
   expect_equal(
     as.vector(unlist(families[unique(lha$hsda)], use.names = FALSE)),
-    c("blue", "cedar", "thistle")
+    c("blue", "fern", "thistle")
   )
 
   # Fills run from value 20 to 70, so lines 10 values darker stay in the ramp.
@@ -167,7 +167,7 @@ test_that("HSDA colours come from each HSDA's family", {
   # reach 4.5:1.
   expect_equal(
     hsda$colour,
-    c(islh_hex("blue", 45), islh_hex("cedar", 60), islh_hex("thistle", 50))
+    c(islh_hex("blue", 45), islh_hex("fern", 55), islh_hex("thistle", 50))
   )
 })
 
@@ -232,7 +232,7 @@ test_that("the HSDA level works the same way", {
     scale_fill_islh_area("hsda")
   expect_setequal(
     ggplot2::ggplot_build(plot)$data[[1]]$fill,
-    c(islh_hex("cedar", 60), islh_hex("thistle", 50))
+    c(islh_hex("fern", 55), islh_hex("thistle", 50))
   )
   expect_error(scale_fill_islh_area("chsa"))
 })

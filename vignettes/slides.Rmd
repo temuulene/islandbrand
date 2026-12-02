@@ -98,9 +98,12 @@ islh_area_name(c("Central Vancouver Island", "British Columbia"), "short")
 ## Trend lines
 
 `islh_trend_plot()` covers the trend slides. Each line is named at its end
-with its latest value, so there is no legend.
+with its latest value (using short names such as `"Central Island"` and
+`"BC"` by default), so there is no legend. With `zero = "auto"`, the y axis
+starts at zero when values sit near zero and frames the data cleanly
+otherwise; pass `zero = TRUE` or `zero = FALSE` to override.
 
-```{r trend, fig.alt="Two lines from 2015 to 2024. Island Health, in dark blue, stays above British Columbia, a dashed grey line. Both dip in 2020 and 2021. Island Health ends at 534.4 per 100,000 and BC at 448.4."}
+```{r trend, fig.alt="Two lines from 2015 to 2024. Island Health, in dark blue, stays above BC, a dashed grey line. Both dip in 2020 and 2021. Island Health ends at 534.4 per 100,000 and BC at 448.4."}
 islh_trend_plot(
   trends[trends$area %in% c("Island Health", "British Columbia"), ],
   title = "Island Health stays above the provincial rate",
@@ -108,10 +111,13 @@ islh_trend_plot(
 )
 ```
 
-Add `lower` and `upper` for confidence bands. The HSDA slides use the same
-call with more areas:
+Add `lower` and `upper` for confidence intervals. With 1 or 2 lines, they
+draw as soft ribbons; with 3 or more lines they default to clean end-year
+whiskers so bands do not pile up (set `ci = "ribbon"`, `"end"` or `"none"`
+to choose). South Island is Blue, Central Island is Fern, and North Island
+is Thistle:
 
-```{r trend-hsda, fig.alt="Five lines from 2015 to 2024 with light confidence bands: Central, North and South Island, Island Health and a dashed British Columbia line. Central ends highest at 580.5 and BC lowest at 448.4."}
+```{r trend-hsda, fig.alt="Five lines from 2015 to 2024 with 2024 confidence whiskers: Central Island in fern, North Island in thistle, Island Health in dark blue, South Island in blue and a dashed grey BC line. Central ends highest at 580.5 and BC lowest at 448.4."}
 islh_trend_plot(
   trends[trends$level != "LHA", ],
   lower = lower,
@@ -120,30 +126,60 @@ islh_trend_plot(
 )
 ```
 
-More than five lines, not counting Island Health and BC, cannot be told
-apart in one panel. The figure then becomes small multiples, with a message
-saying so: one small panel per area. For the local health areas, the panels
-sit in one row per HSDA, each row on a light tint of its HSDA's colour and
-sorted from the highest latest value to the lowest. Each panel draws its
-area in colour, Island Health and BC as they appear on every other slide,
-and the other areas as thin grey lines, so the reader sees where each area
-sits within its HSDA and among the rest. Every panel shares one value axis,
-and the key above the rows gives Island Health's and BC's latest values.
+### Showing all 14 local health areas
 
-```{r trend-lha, fig.width=13, fig.height=6, fig.alt="Fourteen small panels in three tinted rows, one row per HSDA: South Island, Central Island and North Island. Each panel shows one local health area in colour against thin grey lines for the other areas, a dark blue line for Island Health and a dashed grey line for British Columbia. Vancouver Island West is highest at 773.6 per 100,000 and Saanich Peninsula lowest at 384.8. Every area rose from 2015 to 2024."}
+More than five lines, not counting Island Health and BC, cannot be told
+apart in one panel. With `layout = "auto"`, `islh_trend_plot()` switches to
+a **dumbbell plot** (`layout = "dumbbell"`) grouped by HSDA: an open dot for
+the starting year, a filled dot for the latest year, the latest value and
+percent change on the right, and vertical lines for Island Health and BC.
+
+```{r trend-lha, fig.width=10, fig.height=6, fig.alt="Connected dot plot of all 14 local health areas grouped by South, Central and North Island. Open dots show 2015 rates and filled dots show 2024 rates, with vertical lines for Island Health (534.4) and BC (448.4). Vancouver Island West is highest at 773.6 and Saanich Peninsula lowest at 384.8."}
+lha <- trends[trends$level %in% c("LHA", "Island Health", "British Columbia"), ]
 islh_trend_plot(
-  trends[trends$level %in% c("LHA", "Island Health", "British Columbia"), ],
+  lha,
   title = "Rates rose in every local health area",
-  y_title = "Rate per 100,000, 2015 to 2024"
+  y_title = "Rate per 100,000"
 )
 ```
 
-Set `layout` to choose: `"lines"`, `"small_multiples"` for one grid sorted
-by value, or `"hsda"` for rows by HSDA. Use `facet` with `"lines"` to set
-panels yourself.
+Every slide tells a slightly different story, so `layout` lets you pick from
+several views of the exact same table:
+
+- `layout = "dumbbell"` (default): start-to-latest change and rank; set
+  `group_by = "none"` for one flat ranked list.
+- `layout = "sparkbar"`: 10-year sparklines beside each area's latest value
+  and 95% confidence whisker (needs patchwork).
+- `layout = "small_multiples"`: clean white aligned grid with two-line panel
+  headers (area name + latest value) and a light shaded range band across
+  all areas (`context = "range"`, `"lines"` or `"none"`).
+- `layout = "hsda_spotlight"`: three side-by-side HSDA panels highlighting
+  the highest and lowest areas in each (`highlight = "extremes"`, or pass
+  specific area names).
+- `layout = "hsda"`: one tinted row of small multiples per HSDA (needs
+  patchwork).
+
+```{r trend-lha-options, fig.width=11, fig.height=5.5, fig.alt="Aligned grid of 14 small panels, each showing one local health area in its HSDA colour against a light grey all-area range band, dark blue Island Health line and dashed grey BC line, with the area name and 2024 rate on two lines above each panel."}
+islh_trend_plot(
+  lha,
+  layout = "small_multiples",
+  title = "Every local health area dipped in 2020 before rising",
+  y_title = "Rate per 100,000"
+)
+```
+
+```{r trend-lha-spotlight, fig.width=11, fig.height=4.8, fig.alt="Three side-by-side panels for South, Central and North Island showing all 14 local health areas in light grey with the highest and lowest area in each HSDA highlighted and labelled."}
+islh_trend_plot(
+  lha,
+  layout = "hsda_spotlight",
+  title = "Wide gaps between the highest and lowest areas in every HSDA",
+  y_title = "Rate per 100,000"
+)
+```
 
 Use `format = "percent"` for proportions from 0 to 1, and `format = "count"`
-for whole numbers.
+for whole numbers. For epidemic curves by case status, see `islh_epi_curve()`
+in the *Surveillance figures* guide.
 
 ## Bars by region
 
@@ -205,7 +241,7 @@ islh_bar_compare(
 
 ## Bars by age group and sex
 
-```{r age-sex, fig.alt="Paired bars for five age groups, female in gold and male in blue. Rates rise with age, from about 13 per 100,000 under 20 to about 300 at 80 and over, and are higher in females in every age group."}
+```{r age-sex, fig.alt="Paired bars for five age groups, female in thistle pink and male in deep blue. Rates rise with age, from about 13 per 100,000 under 20 to about 300 at 80 and over, and are higher in females in every age group."}
 rates <- data.frame(
   age_group = rep(c("0-19", "20-39", "40-59", "60-79", "80+"), each = 2),
   sex = rep(c("Female", "Male"), times = 5),
