@@ -12,6 +12,9 @@ test_that("halves round away from zero, as Excel does", {
   expect_equal(islh_label_rate(-0.04), "0.0")
   # 1.005 * 100 is stored as 100.49999999999999.
   expect_equal(islh_label_rate(1.005 * 100, digits = 0), "101")
+  # A real value just under a half is not pushed up.
+  expect_equal(islh_label_rate(0.49999999, digits = 0), "0")
+  expect_equal(islh_label_rate(9.94999999), "9.9")
 })
 
 test_that("islh_label_pct() drops decimals except below 10%", {

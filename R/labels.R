@@ -121,10 +121,14 @@ islh_label_pct <- function(
 
 # Rounds halves away from zero, as Excel does. The small allowance absorbs
 # binary representation error, so 1.005 * 100, stored as 100.49999999999999,
-# still rounds to 101.
+# still rounds to 101, and is far too small to move a real value such as
+# 0.49999999. islandepi rounds its callout phrases the same way; keep the two
+# in step.
 .islh_round_half_up <- function(x, digits) {
   m <- 10^digits
-  out <- sign(x) * floor(abs(x) * m + 0.5 + sqrt(.Machine$double.eps)) / m
+  scaled <- abs(x) * m
+  allowance <- 1e-12 * pmax(1, scaled)
+  out <- sign(x) * floor(scaled + 0.5 + allowance) / m
   # Negative values that round to zero would print as "-0.0".
   out[!is.na(out) & out == 0] <- 0
   out
