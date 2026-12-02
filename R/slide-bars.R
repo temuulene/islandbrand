@@ -161,7 +161,8 @@ islh_bar_compare <- function(
         ggplot2::aes(ymin = .data$.lower, ymax = .data$.upper),
         width = 0.25,
         linewidth = 0.45,
-        colour = islh_hex("grey", 20)
+        colour = islh_hex("grey", 20),
+        na.rm = TRUE
       )
   }
   plot <- plot +
@@ -749,6 +750,7 @@ islh_share_bars <- function(
     .value = .islh_check_numeric_column(data[[value_name]], value_name),
     stringsAsFactors = FALSE
   )
+  .islh_check_some_values(df$.value, value_name)
   if (any(df$.value < 0, na.rm = TRUE)) {
     .islh_abort("Column {.field {value_name}} must not be negative.")
   }

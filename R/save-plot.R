@@ -146,13 +146,38 @@ islh_save_plot <- function(
   }
   available <- width * 72 / text_scale
   if (available < 0.8 * needed) {
-    inches <- formatC(needed * 0.8 * text_scale / 72, format = "f", digits = 1)
+    minimum <- needed * 0.8 * text_scale / 72
+    inches <- formatC(minimum, format = "f", digits = 1)
+    # Name the narrowest preset at the same text size that is wide enough,
+    # so a report figure is pointed to a report size and a deck figure to a
+    # deck size.
+    presets <- .islh_save_presets
+    fits <- vapply(
+      presets,
+      function(p) {
+        isTRUE(all.equal(p[["text_scale"]], text_scale)) &&
+          p[["width"]] >= minimum
+      },
+      logical(1)
+    )
+    suggestion <- if (any(fits)) {
+      widths <- vapply(presets[fits], function(p) p[["width"]], numeric(1))
+      paste0(
+        " such as with {.code preset = \"",
+        names(widths)[which.min(widths)],
+        "\"},"
+      )
+    } else {
+      ""
+    }
     .islh_warn(c(
       "This figure needs more width than this size gives it, so its labels
        or panels may collide.",
-      i = "Save it at least {inches} inches wide at this text size, such as
-           with {.code preset = \"phs_half\"} or {.code \"phs_wide\"}, or use a
-           simpler layout."
+      i = paste0(
+        "Save it at least {inches} inches wide at this text size,",
+        suggestion,
+        " or use a simpler layout."
+      )
     ))
   }
   invisible(TRUE)

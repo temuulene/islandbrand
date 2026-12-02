@@ -327,3 +327,80 @@ test_that("bars without a comparator are dark enough to see", {
   expect_gte(.islh_contrast_ratio(fills, "#FFFFFF"), 3)
   expect_equal(levels(plot$data$.area), c("2020", "2021", "2022"))
 })
+
+test_that("callout notes wrap at the tile's width, whatever the text size", {
+  local_font_off()
+  note_of <- function(plot) {
+    labels <- unlist(lapply(plot$layers, function(layer) {
+      layer$aes_params$label
+    }))
+    unname(labels[grepl("than|Similar", labels)])
+  }
+  long <- function(size) {
+    islh_stat_callout(
+      0.732,
+      reference = 0.653,
+      direction = "higher",
+      reference_label = "British Columbia",
+      format = "percent",
+      base_size = size
+    )
+  }
+  # Larger text wraps sooner; smaller text that fits stays on one line.
+  expect_match(note_of(long(18)), "\n", fixed = TRUE)
+  expect_false(grepl("\n", note_of(long(8)), fixed = TRUE))
+})
+
+test_that("share bars refuse a value column with nothing in it", {
+  cases <- data.frame(period = 2025, category = c("A", "B"), value = NA_real_)
+  expect_error(islh_share_bars(cases), "no values")
+})
+
+test_that("bar error bars with a missing limit draw without a warning", {
+  local_font_off()
+  data <- data.frame(
+    area = c("Island Health", "British Columbia", "South Island"),
+    value = c(10, 8, 9),
+    lower = c(9, NA, 8),
+    upper = c(11, NA, 10)
+  )
+  plot <- islh_bar_compare(data, lower = lower, upper = upper)
+  expect_no_warning(ggplot2::ggplot_build(plot))
+})
+
+test_that("a PNG chunk length near the integer limit stops cleanly", {
+  int <- function(x) writeBin(as.integer(x), raw(), size = 4L, endian = "big")
+  signature <- as.raw(c(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a))
+  ihdr <- c(
+    int(13L),
+    charToRaw("IHDR"),
+    int(100L),
+    int(50L),
+    as.raw(rep(0, 5)),
+    int(0L)
+  )
+  bytes <- c(signature, ihdr, int(2147483640L), charToRaw("tEXt"))
+  path <- withr::local_tempfile(fileext = ".png")
+  writeBin(bytes, path)
+  expect_error(.islh_png_size(path), "does not record its size")
+})
+
+test_that("the width warning names a preset at the same text size", {
+  skip_if_not_installed("ragg")
+  local_font_off()
+  trends <- islh_example_trends()
+  plot <- suppressMessages(islh_trend_plot(
+    trends[trends$level == "LHA", ],
+    layout = "small_multiples"
+  ))
+  path <- withr::local_tempfile(fileext = ".png")
+  expect_warning(
+    islh_save_plot(path, plot, preset = "phs_third", dpi = 20),
+    "phs_half"
+  )
+  expect_warning(
+    islh_save_plot(path, plot, preset = "half_width", dpi = 20),
+    "report"
+  )
+  expect_no_warning(islh_save_plot(path, plot, preset = "report", dpi = 20))
+})

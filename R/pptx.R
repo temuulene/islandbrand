@@ -185,7 +185,12 @@ islh_pptx_place <- function(
   per_metre <- NULL
   while (at + 7L <= length(bytes)) {
     len <- read_int(at)
-    if (is.na(len) || len < 0L || at + 11L + len > length(bytes)) {
+    # Doubles, so a huge length in a damaged file cannot overflow to NA.
+    if (
+      is.na(len) ||
+        len < 0L ||
+        as.numeric(at) + 11 + as.numeric(len) > length(bytes)
+    ) {
       break
     }
     type_bytes <- bytes[(at + 4L):(at + 7L)]

@@ -228,9 +228,12 @@ islh_stat_callout <- function(
     # A tile saved at "phs_callout" is about 190 points wide once text is
     # scaled. A note that would run past its edge wraps onto a second line,
     # which grows upwards from the bottom of the tile.
+    # The tile's width does not grow with `base_size`, so the limit is a
+    # fixed 170 points whatever the text size.
     note_pt <- base_size * 0.85
-    if (.islh_text_width_pt(note, note_pt) > 170 * base_size / 13) {
-      chars <- floor(nchar(note) * 170 / .islh_text_width_pt(note, note_pt))
+    note_width <- .islh_text_width_pt(note, note_pt)
+    if (note_width > 170) {
+      chars <- floor(nchar(note) * 170 / note_width)
       note <- paste(strwrap(note, width = max(chars, 12L)), collapse = "\n")
     }
   }
