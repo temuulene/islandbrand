@@ -199,11 +199,12 @@ islh_trend_plot <- function(
     .group = data[[group_name]],
     stringsAsFactors = FALSE
   )
-  fmt$check(df$.y, "y")
+  fmt$check(df$.y, y_name)
+  .islh_check_some_values(df$.y, y_name)
   if (!is.null(lower_name)) {
-    df$.lower <- .islh_check_numeric_column(data[[lower_name]], lower_name)
-    df$.upper <- .islh_check_numeric_column(data[[upper_name]], upper_name)
-    fmt$check(c(df$.lower, df$.upper), "lower")
+    limits <- .islh_limit_columns(data, lower_name, upper_name, fmt)
+    df$.lower <- limits$lower
+    df$.upper <- limits$upper
   }
   if (anyNA(df$.group)) {
     .islh_abort("Column {.field {group_name}} must not have missing values.")
@@ -230,7 +231,11 @@ islh_trend_plot <- function(
     many <- length(subjects) > max_lines && is.null(facet_name)
     layout <- if (!many) {
       "lines"
-    } else if (all_lha && requireNamespace("patchwork", quietly = TRUE)) {
+    } else if (
+      all_lha &&
+        .islh_n_hsda(styles) >= 2L &&
+        requireNamespace("patchwork", quietly = TRUE)
+    ) {
       "hsda"
     } else {
       "small_multiples"
@@ -273,7 +278,7 @@ islh_trend_plot <- function(
     } else {
       .islh_trend_small_multiples
     }
-    return(draw(
+    plot <- draw(
       df,
       styles,
       fmt = fmt,
@@ -289,7 +294,10 @@ islh_trend_plot <- function(
         y = y_title
       ),
       base_size = base_size
-    ))
+    )
+    # Small multiples are laid out for about 560 points of width at this
+    # text size; islh_save_plot() warns when a preset is much narrower.
+    return(.islh_layout_width(plot, 560 * base_size / 13))
   }
 
   # Panels ---------------------------------------------------------------
@@ -355,10 +363,18 @@ islh_trend_plot <- function(
   # One label's height, with a little air, as a share of the panel, in data
   # units. The panel shows the data plus 6% expansion.
   gap <- label_pt * 1.3 / panel_height * y_span * 1.06
+  # Labels near zero are kept off the x axis when the axis starts at zero.
+  floor <- if (zero && all(y_values >= 0, na.rm = TRUE)) 0 else NULL
   ends$.label_y <- ends$.y
   for (p in unique(ends$.panel)) {
     at <- ends$.panel == p
-    ends$.label_y[at] <- .islh_spread_labels(ends$.y[at], gap)
+    ends$.label_y[at] <- .islh_spread_by_x(
+      ends$.xpos[at],
+      ends$.y[at],
+      gap,
+      tolerance = 0.1 * x_span,
+      floor = floor
+    )
   }
   offset <- 0.02 * x_span
   ends$.label_x <- ends$.xpos + offset
@@ -369,9 +385,13 @@ islh_trend_plot <- function(
   colours <- stats::setNames(styles$colour, styles$level)
   linetypes <- stats::setNames(styles$linetype, styles$level)
   df$.linetype <- linetypes[df$.group]
-  # Comparators first, so the areas being reported sit on top.
+  # ggplot2 draws groups in level order, not row order, so the levels put the
+  # comparators first and the areas being reported on top of them.
   comparator_levels <- styles$level[styles$role == "comparator"]
-  df <- df[order(!df$.group %in% comparator_levels), , drop = FALSE]
+  draw_order <- c(comparator_levels, setdiff(styles$level, comparator_levels))
+  df$.group <- factor(df$.group, levels = draw_order)
+  ends$.group <- factor(ends$.group, levels = draw_order)
+  leaders$.group <- factor(leaders$.group, levels = draw_order)
 
   plot <- ggplot2::ggplot(
     df,
@@ -452,7 +472,25 @@ islh_trend_plot <- function(
     plot <- plot +
       ggplot2::facet_wrap(ggplot2::vars(.data$.panel), ncol = n_cols)
   }
+  # Each column needs room for its labels and a readable panel, plus the
+  # value axis.
+  needed <- n_cols * (label_width + 18 + 110 * base_size / 13) + 50
+  .islh_layout_width(plot, needed)
+}
+
+# Records the width, in points before text scaling, that a figure was laid
+# out for. islh_save_plot() reads it to warn about a preset too narrow to
+# hold it. An attribute survives `+` and `&`.
+.islh_layout_width <- function(plot, points) {
+  attr(plot, "islh_layout_width") <- points
   plot
+}
+
+# How many HSDAs the local health areas among the groups belong to.
+.islh_n_hsda <- function(styles) {
+  lha <- islh_areas("lha")
+  official <- styles$official[styles$role != "comparator"]
+  length(unique(stats::na.omit(lha$hsda[match(official, lha$name)])))
 }
 
 # Which panel each row goes in. Comparators are copied into every panel.
@@ -498,7 +536,8 @@ islh_trend_plot <- function(
   if (anyNA(df$.panel)) {
     .islh_abort(
       "Column {.field {facet_name}} must not have missing values, except in
-       comparator rows."
+       comparator rows.",
+      call = call
     )
   }
   df$.panel <- factor(df$.panel, levels = panel_levels)
@@ -524,9 +563,10 @@ islh_trend_plot <- function(
   sort,
   zero,
   labels,
-  base_size
+  base_size,
+  call = rlang::caller_env()
 ) {
-  parts <- .islh_small_multiples_parts(df, styles, fmt, sort)
+  parts <- .islh_small_multiples_parts(df, styles, fmt, sort, call)
   subjects <- parts$subjects
 
   # About twice as many columns as rows suits a wide slide frame: 14 areas
@@ -581,10 +621,11 @@ islh_trend_plot <- function(
   sort,
   zero,
   labels,
-  base_size
+  base_size,
+  call = rlang::caller_env()
 ) {
-  .islh_require("patchwork", "the HSDA layout of islh_trend_plot()")
-  parts <- .islh_small_multiples_parts(df, styles, fmt, sort)
+  .islh_require("patchwork", "the HSDA layout of islh_trend_plot()", call)
+  parts <- .islh_small_multiples_parts(df, styles, fmt, sort, call)
   lha <- islh_areas("lha")
   hsda <- islh_areas("hsda")
   official <- styles$official[match(parts$subjects, styles$level)]
@@ -626,21 +667,9 @@ islh_trend_plot <- function(
       zero = zero,
       base_size = base_size,
       limits = limits,
-      strip_rel = strip_rel
+      strip_rel = strip_rel,
+      width = width
     ) +
-      ggplot2::facet_wrap(
-        ggplot2::vars(.data$.panel),
-        ncol = length(panels),
-        labeller = ggplot2::label_wrap_gen(
-          width = .islh_strip_wrap(
-            panels,
-            length(panels),
-            base_size,
-            strip_rel,
-            width
-          )
-        )
-      ) +
       ggplot2::labs(
         x = if (last) labels$x else NULL,
         y = sub(" ", "\n", islh_area_name(row, "short"))
@@ -687,13 +716,16 @@ islh_trend_plot <- function(
       grid::unit(rep(1, length(row_plots)), "null")
     )
   )
+  # The subtitle and the value axis title join as two sentences, without a
+  # doubled full stop when the subtitle already ends in one.
   subtitle <- c(labels$subtitle, labels$y)
+  if (length(subtitle) == 2L) {
+    subtitle <- paste0(sub("[.]\\s*$", "", subtitle[1]), ". ", subtitle[2])
+  }
   layout +
     patchwork::plot_annotation(
       title = labels$title,
-      subtitle = if (length(subtitle) > 0L) {
-        paste(subtitle, collapse = ". ")
-      },
+      subtitle = if (length(subtitle) > 0L) subtitle,
       caption = labels$caption,
       theme = theme_islh(base_size = base_size) +
         ggplot2::theme(
@@ -705,11 +737,17 @@ islh_trend_plot <- function(
 # The data every small-multiples layout draws from: panels in order, each
 # group's own rows, the other groups copied into every panel, the comparators
 # copied into every panel, and each group's latest value.
-.islh_small_multiples_parts <- function(df, styles, fmt, sort) {
+.islh_small_multiples_parts <- function(
+  df,
+  styles,
+  fmt,
+  sort,
+  call = rlang::caller_env()
+) {
   subjects <- styles$level[styles$role != "comparator"]
   comparator_levels <- styles$level[styles$role == "comparator"]
 
-  axis <- .islh_trend_x(df$.x, n_breaks = 3L)
+  axis <- .islh_trend_x(df$.x, n_breaks = 3L, call = call)
   df$.xpos <- axis$position
   df <- df[order(df$.xpos), , drop = FALSE]
   latest <- df[!is.na(df$.y), , drop = FALSE]
@@ -775,7 +813,8 @@ islh_trend_plot <- function(
   zero,
   base_size,
   limits = NULL,
-  strip_rel = NULL
+  strip_rel = NULL,
+  width = 560
 ) {
   keep <- function(part) {
     part <- part[part$.panel %in% panels, , drop = FALSE]
@@ -790,9 +829,9 @@ islh_trend_plot <- function(
   label_pt <- base_size * 0.85
   label_width <- .islh_text_width_pt(ends$.label, label_pt)
   if (is.null(strip_rel)) {
-    strip_rel <- .islh_strip_size(panels, n_cols, base_size)
+    strip_rel <- .islh_strip_size(panels, n_cols, base_size, width)
   }
-  wrap_at <- .islh_strip_wrap(panels, n_cols, base_size, strip_rel)
+  wrap_at <- .islh_strip_wrap(panels, n_cols, base_size, strip_rel, width)
 
   colours <- stats::setNames(styles$colour, styles$level)
   plot <- ggplot2::ggplot(
@@ -1021,10 +1060,13 @@ islh_trend_plot <- function(
     x <- as.Date(x, tz = if (is.null(zone)) "" else zone[[1]])
   }
   if (inherits(x, "Date")) {
+    # Short date labels name the year once and only what changes after it,
+    # so a span of weeks does not repeat "Jan 2026" at every tick.
+    short <- scales::label_date_short()
     return(list(
       position = as.numeric(x),
       scale = ggplot2::scale_x_continuous(
-        labels = function(b) format(as.Date(b, origin = "1970-01-01"), "%b %Y"),
+        labels = function(b) short(as.Date(b, origin = "1970-01-01")),
         breaks = function(limits) {
           as.numeric(scales::breaks_pretty(n = n_breaks)(
             as.Date(limits, origin = "1970-01-01")
@@ -1052,11 +1094,18 @@ islh_trend_plot <- function(
   }
   if (is.character(x) || is.factor(x)) {
     ordered <- .islh_as_ordered(x)
+    # A single panel has room for about eight period labels, such as
+    # "2023/24"; a small panel for `n_breaks`. Beyond that, every few labels
+    # are shown, counting back from the latest so it is always labelled.
+    k <- nlevels(ordered)
+    room <- if (n_breaks >= 5L) 8L else n_breaks
+    step <- if (k > room) ceiling(k / room) else 1L
+    at <- rev(seq(k, 1L, by = -step))
     return(list(
       position = as.numeric(ordered),
       scale = ggplot2::scale_x_continuous(
-        breaks = seq_along(levels(ordered)),
-        labels = levels(ordered),
+        breaks = at,
+        labels = levels(ordered)[at],
         minor_breaks = NULL,
         expand = ggplot2::expansion(add = c(0.3, 0.3))
       )

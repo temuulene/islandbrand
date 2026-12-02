@@ -9,14 +9,19 @@
 #' * `islh_label_pct()` gives whole percentages, or one decimal place below
 #'   10%: `0.732` becomes `"73%"` and `0.074` becomes `"7.4%"`. The choice is
 #'   made on the rounded value, so `0.0996` becomes `"10%"`, not `"10.0%"`.
+#'   An exact zero is `"0%"`.
 #'
 #' Halves round away from zero, as Excel rounds, so a number drawn by R
 #' matches the same number typed from an Excel table. R's own `round()` and
 #' `format()` can round a half down: `round(0.25, 1)` is `0.2`.
 #'
-#' Both work on their own, in [dplyr::mutate()] for a label column, and as
+#' Both work on their own, in `dplyr::mutate()` for a label column, and as
 #' the `labels` of a ggplot2 scale: `scale_y_continuous(labels =
-#' islh_label_rate)`.
+#' islh_label_rate)`. On a percentage axis, the rule above would write some
+#' ticks with a decimal place and others without, so fix the decimal places
+#' there instead: `labels = function(x) islh_label_pct(x, digits = 0)`. The
+#' slide figures do this for you, adding a decimal place only when the ticks
+#' need one.
 #'
 #' @param x A numeric vector.
 #' @param digits Decimal places. For `islh_label_pct()`, `NULL` applies the
@@ -85,11 +90,33 @@ islh_label_pct <- function(
     at <- !is.na(value) & places == d
     out[at] <- .islh_format_number(value[at], d, big_mark)
   }
+  if (is.null(digits)) {
+    zero <- !is.na(value) & value == 0
+    out[zero] <- "0"
+  }
   if (sign) {
     positive <- !is.na(out) & .islh_round_half_up(value, places) > 0
     out[positive] <- paste0("+", out[positive])
   }
-  ifelse(is.na(out), NA_character_, paste0(out, "%"))
+  # Indexing rather than ifelse() keeps a zero-length result character.
+  ok <- !is.na(out)
+  out[ok] <- paste0(out[ok], "%")
+  out
+}
+
+# Percentage axis labels: the fewest decimal places, up to 3, that write
+# every tick exactly, the same for all ticks. Ticks at 0, 0.5% and 1% read
+# "0.0%", "0.5%" and "1.0%" rather than "0%", "1%" and "1%".
+.islh_pct_axis <- function(x) {
+  value <- x[!is.na(x)] * 100
+  digits <- 0L
+  while (
+    digits < 3L &&
+      any(abs(value * 10^digits - round(value * 10^digits)) > 1e-6)
+  ) {
+    digits <- digits + 1L
+  }
+  islh_label_pct(x, digits = digits)
 }
 
 # Rounds halves away from zero, as Excel does. The small allowance absorbs

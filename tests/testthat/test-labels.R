@@ -23,7 +23,7 @@ test_that("islh_label_pct() drops decimals except below 10%", {
   expect_equal(islh_label_pct(0.732, digits = 1), "73.2%")
   expect_equal(
     islh_label_pct(c(0.41, -0.035, 0), sign = TRUE),
-    c("+41%", "-3.5%", "0.0%")
+    c("+41%", "-3.5%", "0%")
   )
 })
 

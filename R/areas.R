@@ -263,19 +263,31 @@ islh_areas <- function(level = c("lha", "hsda"), comparators = FALSE) {
 # comparators. `column` is "colour" for fills and "line_colour" for lines and
 # points.
 .islh_area_values <- function(level, column = "colour") {
+  # Areas first, under every name they go by, then the comparators, so a
+  # legend lists the areas before Island Health and BC whichever names the
+  # data use.
   areas <- islh_areas(level, comparators = TRUE)
   by_name <- stats::setNames(areas[[column]], areas$name)
   coded <- !is.na(areas$code)
   by_code <- stats::setNames(areas[[column]][coded], areas$code[coded])
-  aliases <- c(
-    .islh_comparator_aliases,
+  area_aliases <- c(
     if (level == "lha") .islh_area_aliases,
     if (level == "hsda") {
       stats::setNames(names(.islh_hsda_short), .islh_hsda_short)
     }
   )
-  alias_values <- stats::setNames(by_name[aliases], names(aliases))
-  c(by_name, by_code, alias_values)
+  area_names <- by_name[coded]
+  comparator_names <- by_name[!coded]
+  c(
+    area_names,
+    by_code,
+    stats::setNames(by_name[area_aliases], names(area_aliases)),
+    comparator_names,
+    stats::setNames(
+      by_name[.islh_comparator_aliases],
+      names(.islh_comparator_aliases)
+    )
+  )
 }
 
 # Every name, code and alias the package knows, at both levels, keyed in
@@ -520,7 +532,10 @@ islh_area_name <- function(x, style = c("official", "short")) {
            {.code islh_areas(\"lha\")} for the names."
     ))
   }
-  out <- ifelse(is.na(official), x, official)
+  # Indexing rather than ifelse() keeps a zero-length result character.
+  out <- x
+  hit <- !is.na(official)
+  out[hit] <- official[hit]
   if (style == "short") {
     short <- c(
       .islh_hsda_short,

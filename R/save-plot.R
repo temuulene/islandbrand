@@ -118,6 +118,8 @@ islh_save_plot <- function(
     if (is.null(text_scale)) settings[["text_scale"]] else text_scale
   )
 
+  .islh_check_layout_width(plot, width, text_scale)
+
   ggplot2::ggsave(
     filename = filename,
     plot = plot,
@@ -132,6 +134,28 @@ islh_save_plot <- function(
   )
 
   invisible(filename)
+}
+
+# Slide figures record the width they were laid out for. Saved much
+# narrower, at the same text size, their labels and panels collide, so say so
+# and say what width would fit.
+.islh_check_layout_width <- function(plot, width, text_scale) {
+  needed <- attr(plot, "islh_layout_width", exact = TRUE)
+  if (!is.numeric(needed) || length(needed) != 1L || !is.finite(needed)) {
+    return(invisible(TRUE))
+  }
+  available <- width * 72 / text_scale
+  if (available < 0.8 * needed) {
+    inches <- formatC(needed * 0.8 * text_scale / 72, format = "f", digits = 1)
+    .islh_warn(c(
+      "This figure needs more width than this size gives it, so its labels
+       or panels may collide.",
+      i = "Save it at least {inches} inches wide at this text size, such as
+           with {.code preset = \"phs_half\"} or {.code \"phs_wide\"}, or use a
+           simpler layout."
+    ))
+  }
+  invisible(TRUE)
 }
 
 # How much larger the device draws text, lines and points. Below a half the

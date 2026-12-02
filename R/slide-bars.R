@@ -3,7 +3,12 @@
 #' One bar per area, sorted by value, with each value written at the end of
 #' its bar. Island Health and British Columbia keep their fixed colours, Blue
 #' 20 and Grey 45, and every other area is a light brand blue, so the
-#' comparators stand out without a legend.
+#' comparators stand out without a legend. With no comparator in the data,
+#' every bar is Blue 45.
+#'
+#' The same function draws counts by year (`area = year`, `format = "count"`,
+#' `sort = FALSE`, `horizontal = FALSE`) and ranked causes
+#' (`area = cause`), with `comparators = character()`.
 #'
 #' @inheritSection islh_trend_plot Data shape
 #'
@@ -84,15 +89,20 @@ islh_bar_compare <- function(
     .area = data[[area_name]],
     stringsAsFactors = FALSE
   )
-  fmt$check(df$.value, "value")
+  fmt$check(df$.value, value_name)
+  .islh_check_some_values(df$.value, value_name)
   if (anyNA(df$.area)) {
     .islh_abort("Column {.field {area_name}} must not have missing values.")
   }
   df$.facet <- if (is.null(facet_name)) NA else data[[facet_name]]
+  if (!is.null(facet_name) && anyNA(df$.facet)) {
+    .islh_abort("Column {.field {facet_name}} must not have missing values.")
+  }
   .islh_check_unique_rows(df, c(".area", ".facet"))
   if (!is.null(lower_name)) {
-    df$.lower <- .islh_check_numeric_column(data[[lower_name]], lower_name)
-    df$.upper <- .islh_check_numeric_column(data[[upper_name]], upper_name)
+    limits <- .islh_limit_columns(data, lower_name, upper_name, fmt)
+    df$.lower <- limits$lower
+    df$.upper <- limits$upper
   }
 
   levels <- if (is.factor(df$.area)) {
@@ -110,19 +120,40 @@ islh_bar_compare <- function(
   df$.area <- factor(df$.area, levels = if (horizontal) rev(levels) else levels)
 
   styles <- .islh_group_styles(levels, comparators)
-  other <- islh_hex("blue", 80)
+  # Light Blue 80 lets the comparators stand out. With none to highlight, as
+  # for counts by year, the bars take Blue 45, which reaches the 3:1 contrast
+  # a meaningful graphic needs against white.
+  other <- if (any(styles$role == "comparator")) {
+    islh_hex("blue", 80)
+  } else {
+    islh_hex("blue", 45)
+  }
   fills <- ifelse(styles$role == "comparator", styles$colour, other)
   fills <- stats::setNames(fills, styles$level)
 
+  # Each label sits past the end of its bar and its error bar: right of (or
+  # above) a positive bar, left of (or below) a negative one.
   df$.label <- fmt$label(df$.value)
-  reach <- if (is.null(lower_name)) df$.value else pmax(df$.value, df$.upper)
+  negative <- !is.na(df$.value) & df$.value < 0
+  reach <- if (is.null(lower_name)) {
+    df$.value
+  } else {
+    ifelse(
+      negative,
+      pmin(df$.value, df$.lower, na.rm = TRUE),
+      pmax(df$.value, df$.upper, na.rm = TRUE)
+    )
+  }
   df$.label_at <- ifelse(is.na(reach), df$.value, reach)
+  df$.hjust <- if (horizontal) ifelse(negative, 1.15, -0.15) else 0.5
+  df$.vjust <- if (horizontal) 0.5 else ifelse(negative, 1.5, -0.5)
   label_pt <- base_size * 0.92
 
   plot <- ggplot2::ggplot(df, ggplot2::aes(x = .data$.area, y = .data$.value)) +
     ggplot2::geom_col(
       ggplot2::aes(fill = .data$.area),
-      width = 0.72
+      width = 0.72,
+      na.rm = TRUE
     )
   if (!is.null(lower_name)) {
     plot <- plot +
@@ -135,10 +166,14 @@ islh_bar_compare <- function(
   }
   plot <- plot +
     ggplot2::geom_text(
-      ggplot2::aes(y = .data$.label_at, label = .data$.label),
-      hjust = if (horizontal) -0.15 else 0.5,
-      vjust = if (horizontal) 0.5 else -0.5,
+      ggplot2::aes(
+        y = .data$.label_at,
+        label = .data$.label,
+        hjust = .data$.hjust,
+        vjust = .data$.vjust
+      ),
       size = label_pt / ggplot2::.pt,
+      na.rm = TRUE,
       colour = islh_hex("grey", 15),
       family = .islh_font()
     ) +
@@ -150,7 +185,9 @@ islh_bar_compare <- function(
       } else {
         ggplot2::waiver()
       },
-      expand = ggplot2::expansion(mult = c(0, 0.14))
+      expand = ggplot2::expansion(
+        mult = c(if (any(negative)) 0.14 else 0, 0.14)
+      )
     ) +
     ggplot2::expand_limits(y = 0) +
     ggplot2::labs(
@@ -249,7 +286,8 @@ islh_age_sex_bars <- function(
     .value = .islh_check_numeric_column(data[[value_name]], value_name),
     stringsAsFactors = FALSE
   )
-  fmt$check(df$.value, "value")
+  fmt$check(df$.value, value_name)
+  .islh_check_some_values(df$.value, value_name)
   if (anyNA(df$.age) || anyNA(df$.sex)) {
     .islh_abort(
       "Columns {.field {age_name}} and {.field {sex_name}} must not have
@@ -258,8 +296,9 @@ islh_age_sex_bars <- function(
   }
   .islh_check_unique_rows(df, c(".age", ".sex"))
   if (!is.null(lower_name)) {
-    df$.lower <- .islh_check_numeric_column(data[[lower_name]], lower_name)
-    df$.upper <- .islh_check_numeric_column(data[[upper_name]], upper_name)
+    limits <- .islh_limit_columns(data, lower_name, upper_name, fmt)
+    df$.lower <- limits$lower
+    df$.upper <- limits$upper
   }
 
   age_levels <- if (is.factor(df$.age)) {
@@ -274,6 +313,14 @@ islh_age_sex_bars <- function(
   df$.sex <- factor(as.character(df$.sex), levels = sex_levels)
   fills <- .islh_sex_colours(sex_levels)
 
+  # Every age group gets a slot for every sex, so a missing or suppressed
+  # value leaves a gap rather than widening its neighbour.
+  grid <- expand.grid(
+    .age = factor(age_levels, levels = age_levels),
+    .sex = factor(sex_levels, levels = sex_levels)
+  )
+  df <- merge(grid, df, by = c(".age", ".sex"), all.x = TRUE, sort = FALSE)
+
   if (is.null(labels)) {
     labels <- length(age_levels) <= 10L
   }
@@ -284,7 +331,7 @@ islh_age_sex_bars <- function(
     df,
     ggplot2::aes(x = .data$.age, y = .data$.value, fill = .data$.sex)
   ) +
-    ggplot2::geom_col(position = dodge, width = 0.78)
+    ggplot2::geom_col(position = dodge, width = 0.78, na.rm = TRUE)
   if (!is.null(lower_name)) {
     plot <- plot +
       ggplot2::geom_errorbar(
@@ -292,7 +339,8 @@ islh_age_sex_bars <- function(
         position = dodge,
         width = 0.25,
         linewidth = 0.45,
-        colour = islh_hex("grey", 20)
+        colour = islh_hex("grey", 20),
+        na.rm = TRUE
       )
   }
   if (labels) {
@@ -310,13 +358,19 @@ islh_age_sex_bars <- function(
         vjust = -0.5,
         size = base_size * 0.75 / ggplot2::.pt,
         colour = islh_hex("grey", 15),
-        family = .islh_font()
+        family = .islh_font(),
+        na.rm = TRUE
       )
   }
   plot +
     ggplot2::scale_fill_manual(values = fills, name = NULL) +
     ggplot2::scale_y_continuous(
       labels = fmt$axis,
+      breaks = if (format == "count") {
+        .islh_count_breaks()
+      } else {
+        ggplot2::waiver()
+      },
       expand = ggplot2::expansion(mult = c(0, 0.1))
     ) +
     ggplot2::expand_limits(y = 0) +
@@ -336,7 +390,8 @@ islh_age_sex_bars <- function(
     )
 }
 
-# Female before male before total; anything else after, as given.
+# Female, then male, then any other category in the order given, then the
+# total last.
 .islh_sex_role <- function(x) {
   key <- tolower(trimws(as.character(x)))
   ifelse(
@@ -360,7 +415,7 @@ islh_age_sex_bars <- function(
   levels[order(rank, seq_along(levels))]
 }
 
-.islh_sex_colours <- function(levels) {
+.islh_sex_colours <- function(levels, call = rlang::caller_env()) {
   role <- .islh_sex_role(levels)
   colour <- character(length(levels))
   colour[role == "female"] <- islh_hex("cedar", 50)
@@ -373,11 +428,14 @@ islh_age_sex_bars <- function(
     islh_hex("cedar", 30)
   )
   if (length(others) > length(spare)) {
-    .islh_abort(c(
-      "{.arg sex} has {length(levels)} categories, more than can be told
+    .islh_abort(
+      c(
+        "{.arg sex} has {length(levels)} categories, more than can be told
        apart.",
-      i = "Combine categories before plotting."
-    ))
+        i = "Combine categories before plotting."
+      ),
+      call = call
+    )
   }
   colour[others] <- spare[seq_along(others)]
   stats::setNames(colour, levels)
@@ -472,7 +530,8 @@ islh_season_plot <- function(
     .season = data[[season_name]],
     stringsAsFactors = FALSE
   )
-  fmt$check(df$.y, "y")
+  fmt$check(df$.y, y_name)
+  .islh_check_some_values(df$.y, y_name)
   if (anyNA(df$.season) || anyNA(df$.x)) {
     .islh_abort(
       "Columns {.field {x_name}} and {.field {season_name}} must not have
@@ -484,6 +543,14 @@ islh_season_plot <- function(
   seasons <- levels(.islh_as_ordered(df$.season))
   if (is.null(current)) {
     current <- seasons[length(seasons)]
+  }
+  # A season may be written as a number or a factor, such as 2024.
+  if (
+    (is.character(current) || is.numeric(current) || is.factor(current)) &&
+      length(current) == 1L &&
+      !is.na(current)
+  ) {
+    current <- as.character(current)
   }
   if (
     !is.character(current) ||
@@ -547,10 +614,22 @@ islh_season_plot <- function(
     x_title = !is.null(x_title)
   )
   gap <- label_pt * 1.3 / panel_height * y_span * 1.06
-  ends$.label_y <- .islh_spread_labels(ends$.y, gap)
+  # Only labels whose seasons end near each other are moved apart; a season
+  # that is still running keeps its label beside its last point.
+  ends$.label_y <- .islh_spread_by_x(
+    ends$.xpos,
+    ends$.y,
+    gap,
+    tolerance = 0.1 * x_span,
+    floor = if (all(df$.y >= 0, na.rm = TRUE)) 0 else NULL
+  )
   ends$.label_x <- ends$.xpos + 0.015 * x_span
 
   df$.width <- ifelse(df$.season == current, 1.5, 0.8)
+  # ggplot2 draws groups in level order, so the current season, last, is
+  # drawn on top of the earlier ones.
+  df$.season <- factor(df$.season, levels = c(past, current))
+  ends$.season <- factor(ends$.season, levels = c(past, current))
   plot <- ggplot2::ggplot(
     df,
     ggplot2::aes(
@@ -710,7 +789,9 @@ islh_share_bars <- function(
   df$.share <- ifelse(total > 0, df$.value / total, NA_real_)
 
   colours <- if (ordered) {
-    .islh_pal_ordinal(length(fill_levels), family = "blue")
+    # The ordinal palette runs dark to light; reversed, the first category
+    # is the lightest, as documented.
+    .islh_pal_ordinal(length(fill_levels), family = "blue", reverse = TRUE)
   } else {
     .islh_pal_lines()[seq_along(fill_levels)]
   }
@@ -742,7 +823,8 @@ islh_share_bars <- function(
       width = 0.72,
       colour = "white",
       linewidth = 0.3,
-      position = ggplot2::position_stack(reverse = horizontal)
+      position = ggplot2::position_stack(reverse = horizontal),
+      na.rm = TRUE
     ) +
     ggplot2::geom_text(
       # The group is set so the text colour does not change the stacking

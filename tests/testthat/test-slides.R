@@ -247,7 +247,11 @@ test_that("islh_bar_compare() highlights comparators and sorts bars", {
     utils::tail(levels(plot$data$.area), 1),
     "Central Vancouver Island"
   )
-  expect_true("1,000" != plot$data$.label[1])
+  # Values are written with one decimal place.
+  expect_equal(
+    plot$data$.label[plot$data$.area == "Central Vancouver Island"],
+    "580.5"
+  )
 })
 
 test_that("islh_age_sex_bars() keeps sex colours fixed", {
@@ -317,8 +321,12 @@ test_that("islh_share_bars() writes shares in readable colours", {
 
 test_that("islh_stat_callout() builds the comparison sentence", {
   local_font_off()
+  # Long notes wrap onto two lines; compare their words.
   labels_of <- function(plot) {
-    unlist(lapply(plot$layers, function(layer) layer$aes_params$label))
+    labels <- unlist(lapply(plot$layers, function(layer) {
+      layer$aes_params$label
+    }))
+    gsub("\n", " ", labels, fixed = TRUE)
   }
   rate <- islh_stat_callout(
     data.frame(

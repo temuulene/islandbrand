@@ -16,7 +16,9 @@
 #' @param value The number to show, or a one-row data frame from
 #'   `islandepi::islh_compare_reference()`. From a data frame, `value`,
 #'   `reference_value`, `direction`, `reference_name`, `type` and `per` are
-#'   read, and arguments left as `NULL` are filled from them.
+#'   read, and arguments left as `NULL` are filled from them. Missing values
+#'   in those columns count as absent: a missing `reference_value` draws no
+#'   comparison. `type` may be `"rate"`, `"proportion"` or `"count"`.
 #' @param reference Optional comparison value, on the same scale.
 #' @param direction Optional `"higher"`, `"similar"` or `"lower"`, from a test
 #'   of the difference. Without it, no arrow is drawn.
@@ -25,7 +27,9 @@
 #'   shortened with [islh_area_name()], so `"British Columbia"` shows as
 #'   `"BC"`.
 #' @param format `"rate"`, `"percent"` or `"count"`. For `"percent"`, `value`
-#'   is a proportion from 0 to 1, or on the scale of `per`.
+#'   is a proportion from 0 to 1, or on the scale of `per`. A proportion
+#'   above 1.5 stops with a message, since it is almost always a percentage
+#'   given without `per = 100`.
 #' @param per Scale of `value` for `"percent"`: 1 for proportions, 100 for
 #'   percentages. From a data frame, its `per` column.
 #' @param unit Optional unit under the number, such as `"per 100,000"`. For a
@@ -86,7 +90,18 @@ islh_stat_callout <- function(
         i = "Filter the comparison table to one row first."
       ))
     }
-    take <- function(col) if (col %in% names(row)) row[[col]] else NULL
+    # A column that is absent or missing counts as not given, and factors
+    # are read as their labels.
+    take <- function(col) {
+      if (!col %in% names(row)) {
+        return(NULL)
+      }
+      x <- row[[col]]
+      if (is.factor(x)) {
+        x <- as.character(x)
+      }
+      if (length(x) == 1L && is.na(x)) NULL else x
+    }
     value <- take("value")
     reference <- reference %||% take("reference_value")
     direction <- direction %||% take("direction")
@@ -94,17 +109,30 @@ islh_stat_callout <- function(
     per <- per %||% take("per")
     type <- take("type")
     if (is.null(format) && !is.null(type)) {
-      format <- if (identical(type, "proportion")) "percent" else "rate"
+      format <- switch(
+        type,
+        proportion = "percent",
+        count = "count",
+        "rate"
+      )
     }
     if (
       is.null(unit) &&
         identical(format, "rate") &&
-        !is.null(per)
+        is.numeric(per) &&
+        length(per) == 1L &&
+        is.finite(per)
     ) {
       unit <- paste("per", formatC(per, format = "d", big.mark = ","))
     }
   }
   format <- match.arg(format %||% "rate", c("rate", "percent", "count"))
+  if (is.factor(direction)) {
+    direction <- as.character(direction)
+  }
+  if (is.factor(reference_label)) {
+    reference_label <- as.character(reference_label)
+  }
 
   value <- .islh_callout_number(value, "value")
   if (!is.null(reference)) {
@@ -140,6 +168,13 @@ islh_stat_callout <- function(
     if (!is.numeric(per) || length(per) != 1L || is.na(per) || per <= 0) {
       .islh_abort("{.arg per} must be one positive number, such as 1 or 100.")
     }
+    if (per == 1 && any(abs(c(value, reference)) > 1.5)) {
+      .islh_abort(c(
+        "{.code format = \"percent\"} reads {.arg value} as a proportion
+         from 0 to 1, and it is above 1.5.",
+        i = "If it is a percentage, such as 73.2, add {.code per = 100}."
+      ))
+    }
     write <- function(x) islh_label_pct(x, scale = 100 / per)
   } else if (format == "count") {
     write <- function(x) islh_label_rate(x, digits = 0)
@@ -173,14 +208,30 @@ islh_stat_callout <- function(
       )
     } else if (reference > 0) {
       ratio <- value / reference
-      change <- if (ratio >= 2) {
+      change <- if (direction == "higher" && ratio >= 2) {
         paste0(islh_label_rate(ratio), " times")
       } else {
         paste(islh_label_pct(abs(ratio - 1)), direction, "than")
       }
       paste0(change, " ", who, " (", ref_text, ")")
     } else {
-      paste0(direction, " than ", who, " (", ref_text, ")")
+      paste0(
+        toupper(substr(direction, 1, 1)),
+        substr(direction, 2, nchar(direction)),
+        " than ",
+        who,
+        " (",
+        ref_text,
+        ")"
+      )
+    }
+    # A tile saved at "phs_callout" is about 190 points wide once text is
+    # scaled. A note that would run past its edge wraps onto a second line,
+    # which grows upwards from the bottom of the tile.
+    note_pt <- base_size * 0.85
+    if (.islh_text_width_pt(note, note_pt) > 170 * base_size / 13) {
+      chars <- floor(nchar(note) * 170 / .islh_text_width_pt(note, note_pt))
+      note <- paste(strwrap(note, width = max(chars, 12L)), collapse = "\n")
     }
   }
 
@@ -189,6 +240,9 @@ islh_stat_callout <- function(
   has_arrow <- !is.null(direction)
   number_x <- if (has_arrow) 0.23 else 0.06
 
+  # Windows plot panes find the brand font only once it is registered, as
+  # theme_islh() does.
+  .islh_register_screen_font(.islh_font())
   plot <- ggplot2::ggplot() +
     ggplot2::annotate(
       "text",
@@ -234,9 +288,11 @@ islh_stat_callout <- function(
       ggplot2::annotate(
         "text",
         x = 0.06,
-        y = 0.1,
+        y = 0.05,
         label = note,
         hjust = 0,
+        vjust = 0,
+        lineheight = 0.95,
         size = base_size * 0.85 / ggplot2::.pt,
         colour = islh_hex("grey", 25),
         family = .islh_font()

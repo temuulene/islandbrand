@@ -59,7 +59,13 @@ A ggplot object.
 One bar per area, sorted by value, with each value written at the end of
 its bar. Island Health and British Columbia keep their fixed colours, Blue
 20 and Grey 45, and every other area is a light brand blue, so the
-comparators stand out without a legend.
+comparators stand out without a legend. With no comparator in the data,
+every bar is Blue 45.
+}
+\details{
+The same function draws counts by year (\code{area = year}, \code{format = "count"},
+\code{sort = FALSE}, \code{horizontal = FALSE}) and ranked causes
+(\code{area = cause}), with \code{comparators = character()}.
 }
 \section{Data shape}{
 

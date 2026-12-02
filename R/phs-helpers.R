@@ -36,7 +36,7 @@
     ),
     percent = list(
       label = islh_label_pct,
-      axis = function(x) islh_label_pct(x, digits = 0),
+      axis = .islh_pct_axis,
       check = function(x, arg) {
         if (any(abs(x) > 1.5, na.rm = TRUE)) {
           .islh_abort(
@@ -63,15 +63,20 @@
 # One row per group, in level order: what the group is and how it is drawn.
 #
 # * Comparators named in `comparators` keep their fixed colours, and British
-#   Columbia is dashed.
+#   Columbia is dashed. A comparator the package does not know, such as
+#   "Canada" or "Total", is matched by its name as written and drawn in a
+#   dark colour with long dashes, so it reads as a reference line.
 # * Island Health areas keep their fixed line colours from islh_areas().
 # * Anything else takes the next colour from .islh_pal_lines(), counted within
 #   its panel, so a split figure reuses colours rather than running out.
 .islh_group_styles <- function(levels, comparators, panel = NULL) {
   lookup <- .islh_area_lookup()
-  official <- unname(lookup[tolower(trimws(levels))])
-  comparator_names <- unname(lookup[tolower(trimws(comparators))])
+  key <- function(x) tolower(trimws(as.character(x)))
+  official <- unname(lookup[key(levels)])
+  comparator_names <- unname(lookup[key(comparators)])
   comparator_names <- comparator_names[!is.na(comparator_names)]
+  is_comparator <- (!is.na(official) & official %in% comparator_names) |
+    key(levels) %in% key(comparators)
 
   known <- rbind(
     islh_areas("lha", comparators = TRUE)[c("name", "line_colour")],
@@ -79,10 +84,26 @@
   )
   colour <- known$line_colour[match(official, known$name)]
   role <- ifelse(
-    !is.na(official) & official %in% comparator_names,
+    is_comparator,
     "comparator",
     ifelse(is.na(colour), "other", "area")
   )
+  linetype <- ifelse(
+    !is.na(official) & official == "British Columbia",
+    "22",
+    "solid"
+  )
+
+  custom <- which(role == "comparator" & is.na(colour))
+  if (length(custom) > 0L) {
+    spare <- c(
+      islh_hex("grey", 25),
+      islh_hex("cedar", 25),
+      islh_hex("thistle", 25)
+    )
+    colour[custom] <- spare[(seq_along(custom) - 1L) %% length(spare) + 1L]
+    linetype[custom] <- "42"
+  }
 
   other <- which(role == "other")
   if (length(other) > 0L) {
@@ -98,11 +119,7 @@
     role = role,
     colour = colour,
     text_colour = .islh_text_colour(colour),
-    linetype = ifelse(
-      !is.na(official) & official == "British Columbia",
-      "22",
-      "solid"
-    ),
+    linetype = linetype,
     stringsAsFactors = FALSE
   )
 }
@@ -133,6 +150,28 @@
   )
 }
 
+# Spreads end labels that could collide: those whose lines end at about the
+# same x, within `tolerance` in x units. Labels far apart along x stay beside
+# their own line ends. When `floor` is given, a group pushed below it moves up
+# as a whole, so labels near zero do not sit on the x axis.
+.islh_spread_by_x <- function(x, y, gap, tolerance, floor = NULL) {
+  out <- y
+  if (length(y) == 0L) {
+    return(out)
+  }
+  ord <- order(x)
+  cluster <- cumsum(c(TRUE, diff(x[ord]) > tolerance))
+  for (k in unique(cluster)) {
+    at <- ord[cluster == k]
+    spread <- .islh_spread_labels(y[at], gap)
+    if (!is.null(floor) && min(spread) < floor) {
+      spread <- spread + (floor - min(spread))
+    }
+    out[at] <- spread
+  }
+  out
+}
+
 # Moves label positions apart by at least `gap`, as little as possible. The
 # least-squares solution is an isotonic regression: with q[i] the new
 # positions in sorted order, q[i] - (i - 1) * gap must not decrease.
@@ -158,16 +197,23 @@
   if (length(text) == 0L) {
     return(0)
   }
-  measured <- tryCatch(
-    systemfonts::string_width(
-      text,
-      family = .islh_font(),
-      weight = "bold",
-      size = size_pt,
-      res = 72
-    ),
-    error = function(cnd) NULL
-  )
+  # systemfonts 1.3 names the weight; older versions take `bold = TRUE`.
+  measure <- function(...) {
+    tryCatch(
+      systemfonts::string_width(
+        text,
+        family = .islh_font(),
+        size = size_pt,
+        res = 72,
+        ...
+      ),
+      error = function(cnd) NULL
+    )
+  }
+  measured <- measure(weight = "bold")
+  if (is.null(measured)) {
+    measured <- measure(bold = TRUE)
+  }
   if (is.null(measured) || anyNA(measured) || !is.numeric(measured)) {
     measured <- nchar(text, type = "width") * size_pt * 0.6
   }
@@ -231,6 +277,33 @@
     )
   }
   x
+}
+
+# A figure of nothing but missing values has nothing to draw or label.
+.islh_check_some_values <- function(x, name, call = rlang::caller_env()) {
+  if (all(is.na(x))) {
+    .islh_abort(
+      "Column {.field {name}} has no values to draw; every one is missing.",
+      call = call
+    )
+  }
+  invisible(x)
+}
+
+# Optional confidence limits: numeric, finite, and in the same format as the
+# values. Each column is named in its own message.
+.islh_limit_columns <- function(
+  data,
+  lower_name,
+  upper_name,
+  fmt,
+  call = rlang::caller_env()
+) {
+  lower <- .islh_check_numeric_column(data[[lower_name]], lower_name, call)
+  upper <- .islh_check_numeric_column(data[[upper_name]], upper_name, call)
+  fmt$check(lower, lower_name)
+  fmt$check(upper, upper_name)
+  list(lower = lower, upper = upper)
 }
 
 .islh_check_data <- function(data, call = rlang::caller_env()) {

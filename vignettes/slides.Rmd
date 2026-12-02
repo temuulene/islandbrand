@@ -156,6 +156,53 @@ islh_bar_compare(
 )
 ```
 
+### Counts by year and leading causes
+
+`islh_bar_compare()` also draws the yearly count slides and the leading
+causes by age. Turn off the comparators, keep the years in order and draw
+them upright:
+
+```{r yearly, fig.alt="Upright bars of yearly case counts from 2016 to 2025, each labelled. Counts dip in 2020 and 2021 to 160 and 175, then rise every year to 334 in 2025."}
+yearly <- data.frame(
+  year = 2016:2025,
+  cases = c(212, 230, 241, 228, 160, 175, 260, 298, 311, 334)
+)
+islh_bar_compare(
+  yearly,
+  value = cases,
+  area = year,
+  comparators = character(),
+  format = "count",
+  sort = FALSE,
+  horizontal = FALSE,
+  title = "Cases rose every year after 2021"
+)
+```
+
+For leading causes, make one figure per age group, sorted from the highest
+rate:
+
+```{r causes, fig.alt="Horizontal bars of death rates for five causes at ages 45 to 64, highest first: cancer 41.2 per 100,000, heart disease 18.7, unintentional injury 15.3, stroke 6.1 and chronic lower respiratory disease 4.8."}
+causes <- data.frame(
+  cause = c(
+    "Cancer",
+    "Heart disease",
+    "Unintentional injury",
+    "Stroke",
+    "Chronic lower respiratory disease"
+  ),
+  rate = c(41.2, 18.7, 15.3, 6.1, 4.8)
+)
+islh_bar_compare(
+  causes,
+  value = rate,
+  area = cause,
+  comparators = character(),
+  title = "Cancer leads deaths at ages 45 to 64",
+  value_title = "Deaths per 100,000"
+)
+```
+
 ## Bars by age group and sex
 
 ```{r age-sex, fig.alt="Paired bars for five age groups, female in gold and male in blue. Rates rise with age, from about 13 per 100,000 under 20 to about 300 at 80 and over, and are higher in females in every age group."}
@@ -240,6 +287,10 @@ islh_save_plot("figures/trend-hsda.png", plot, preset = "phs_wide")
 
 Each PNG records its size, so PowerPoint inserts it at the size it was made.
 Insert it and leave it at 100%.
+
+Small multiples need the width of `"phs_half"` or `"phs_wide"`.
+`islh_save_plot()` warns when a figure is saved too narrow for its layout,
+such as 14 panels at `"phs_third"`, and says what width would fit.
 
 `islh_pptx_place()` does the placing for you. It opens no file itself: read
 the PHS template with officer, add a slide, and name the frame to centre the

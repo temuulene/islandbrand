@@ -103,11 +103,18 @@ islh_pptx_place <- function(
     ) {
       box_w <- .islh_inches(box$width)
       box_h <- .islh_inches(box$height)
+      preset <- .islh_preset_for(box$width, box$height)
       .islh_warn(c(
         "The figure is {fig_w} by {fig_h} inches, larger than the
          {.val {frame}} frame ({box_w} by {box_h}).",
-        i = "It is placed at its own size. Save it with a smaller preset, or
-             with {.arg width} and {.arg height} to fit the frame."
+        i = if (is.null(preset)) {
+          "It is placed at its own size. Save it with {.arg width} and
+           {.arg height} to fit the frame."
+        } else {
+          "It is placed at its own size. Save it with
+           {.code preset = \"{preset}\"}, which fits the frame, or with
+           {.arg width} and {.arg height}."
+        }
       ))
     }
   } else {
@@ -133,7 +140,7 @@ islh_pptx_place <- function(
     ))
   }
 
-  officer::ph_with(
+  x <- officer::ph_with(
     x,
     value = officer::external_img(
       image,
@@ -165,16 +172,30 @@ islh_pptx_place <- function(
     readBin(bytes[at:(at + 3L)], "integer", size = 4L, endian = "big")
   }
   pixels <- c(read_int(17L), read_int(21L))
+  if (anyNA(pixels) || any(pixels <= 0)) {
+    .islh_abort("{.file {path}} is not a readable PNG file.", call = call)
+  }
 
-  # Walk the chunks to find pHYs, which comes before the image data.
+  # Walk the chunks to find pHYs, which comes before the image data. A chunk
+  # is a 4-byte length, a 4-byte type, its data and a 4-byte checksum. A
+  # damaged file stops the walk rather than sending it backwards or past the
+  # end: lengths above 2^31 read as negative, and a type holding a zero byte
+  # cannot be a chunk name.
   at <- 9L
   per_metre <- NULL
   while (at + 7L <= length(bytes)) {
     len <- read_int(at)
-    type <- rawToChar(bytes[(at + 4L):(at + 7L)])
+    if (is.na(len) || len < 0L || at + 11L + len > length(bytes)) {
+      break
+    }
+    type_bytes <- bytes[(at + 4L):(at + 7L)]
+    if (any(type_bytes == as.raw(0L))) {
+      break
+    }
+    type <- rawToChar(type_bytes)
     if (type == "pHYs" && len >= 9L) {
       unit <- as.integer(bytes[at + 16L])
-      if (unit == 1L) {
+      if (identical(unit, 1L)) {
         per_metre <- c(read_int(at + 8L), read_int(at + 12L))
       }
       break
@@ -184,7 +205,7 @@ islh_pptx_place <- function(
     }
     at <- at + 12L + len
   }
-  if (is.null(per_metre) || any(per_metre <= 0)) {
+  if (is.null(per_metre) || anyNA(per_metre) || any(per_metre <= 0)) {
     .islh_abort(
       c(
         "{.file {path}} does not record its size in inches.",
@@ -200,28 +221,60 @@ islh_pptx_place <- function(
 # Where a frame sits: a shape on the current slide, or a placeholder in a
 # layout.
 .islh_pptx_frame <- function(x, frame, layout, call = rlang::caller_env()) {
-  on_slide <- officer::slide_summary(x)
-  hit <- on_slide[!is.na(on_slide$ph_label) & on_slide$ph_label == frame, ]
-  if (nrow(hit) == 0L) {
-    if (is.null(layout)) {
-      layout <- .islh_pptx_current_layout(x)
-    }
-    props <- officer::layout_properties(x)
-    if (!is.null(layout)) {
-      props <- props[props$name == layout, , drop = FALSE]
-    }
-    hit <- props[!is.na(props$ph_label) & props$ph_label == frame, ]
-    positions <- unique(round(hit[c("offx", "offy", "cx", "cy")], 3))
-    if (nrow(positions) > 1L) {
+  # A layout the caller names is looked up in that layout only. Otherwise a
+  # shape on the slide comes first, then the current slide's layout.
+  if (is.null(layout)) {
+    on_slide <- officer::slide_summary(x)
+    hit <- on_slide[!is.na(on_slide$ph_label) & on_slide$ph_label == frame, ]
+    if (nrow(hit) > 1L) {
       .islh_abort(
         c(
-          "Layouts {.val {unique(hit$name)}} each have a {.val {frame}}
-           placeholder, in different places.",
-          i = "Name the layout with {.arg layout}."
+          "The slide has {nrow(hit)} shapes called {.val {frame}}.",
+          i = "Rename them in PowerPoint, or place the figure with
+               {.arg left} and {.arg top}."
         ),
         call = call
       )
     }
+    if (nrow(hit) == 1L) {
+      return(.islh_pptx_box(hit))
+    }
+  }
+  named <- !is.null(layout)
+  if (!named) {
+    layout <- .islh_pptx_current_layout(x)
+  }
+  props <- officer::layout_properties(x)
+  if (!is.null(layout)) {
+    if (named && !layout %in% props$name) {
+      .islh_abort(
+        c(
+          "The template has no layout called {.val {layout}}.",
+          i = "Layouts: {.val {unique(props$name)}}."
+        ),
+        call = call
+      )
+    }
+    props <- props[props$name == layout, , drop = FALSE]
+  }
+  hit <- props[!is.na(props$ph_label) & props$ph_label == frame, ]
+  positions <- unique(round(hit[c("offx", "offy", "cx", "cy")], 3))
+  if (nrow(positions) > 1L) {
+    message <- if (length(unique(hit$name)) > 1L) {
+      c(
+        "Layouts {.val {unique(hit$name)}} each have a {.val {frame}}
+         placeholder, in different places.",
+        i = "Name the layout with {.arg layout}."
+      )
+    } else {
+      c(
+        "Layout {.val {hit$name[1]}} has more than one {.val {frame}}
+         placeholder, in different places.",
+        i = "Rename them in the template, or place the figure with
+             {.arg left} and {.arg top}."
+      )
+    }
+    .islh_abort(message, call = call)
   }
   if (nrow(hit) == 0L) {
     .islh_abort(
@@ -232,12 +285,28 @@ islh_pptx_place <- function(
       call = call
     )
   }
+  .islh_pptx_box(hit)
+}
+
+.islh_pptx_box <- function(hit) {
   list(
     left = hit$offx[1],
     top = hit$offy[1],
     width = hit$cx[1],
     height = hit$cy[1]
   )
+}
+
+# The largest save preset that fits a frame, to name in a warning.
+.islh_preset_for <- function(width, height) {
+  sizes <- vapply(.islh_save_presets, function(p) p[["width"]], numeric(1))
+  heights <- vapply(.islh_save_presets, function(p) p[["height"]], numeric(1))
+  fits <- sizes <= width * 1.02 & heights <= height * 1.02
+  if (!any(fits)) {
+    return(NULL)
+  }
+  area <- sizes * heights
+  names(.islh_save_presets)[fits][which.max(area[fits])]
 }
 
 # The current slide's layout name. officer has no exported accessor, so this

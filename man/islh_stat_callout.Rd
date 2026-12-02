@@ -21,7 +21,9 @@ islh_stat_callout(
 \item{value}{The number to show, or a one-row data frame from
 \code{islandepi::islh_compare_reference()}. From a data frame, \code{value},
 \code{reference_value}, \code{direction}, \code{reference_name}, \code{type} and \code{per} are
-read, and arguments left as \code{NULL} are filled from them.}
+read, and arguments left as \code{NULL} are filled from them. Missing values
+in those columns count as absent: a missing \code{reference_value} draws no
+comparison. \code{type} may be \code{"rate"}, \code{"proportion"} or \code{"count"}.}
 
 \item{reference}{Optional comparison value, on the same scale.}
 
@@ -35,7 +37,9 @@ shortened with \code{\link[=islh_area_name]{islh_area_name()}}, so \code{"Britis
 \code{"BC"}.}
 
 \item{format}{\code{"rate"}, \code{"percent"} or \code{"count"}. For \code{"percent"}, \code{value}
-is a proportion from 0 to 1, or on the scale of \code{per}.}
+is a proportion from 0 to 1, or on the scale of \code{per}. A proportion
+above 1.5 stops with a message, since it is almost always a percentage
+given without \code{per = 100}.}
 
 \item{per}{Scale of \code{value} for \code{"percent"}: 1 for proportions, 100 for
 percentages. From a data frame, its \code{per} column.}

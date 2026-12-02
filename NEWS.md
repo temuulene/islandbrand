@@ -18,9 +18,13 @@ update. Each takes one long table with `area`, `period`, `value`, `lower` and
 * `islh_age_sex_bars()`, `islh_season_plot()` and `islh_share_bars()` draw
   bars by age group and sex, one line per season with the current season
   darkest, and 100% stacked shares.
+* Comparators other than Island Health and BC, such as `"Canada"` or a
+  `"Total"` row, are drawn as dark long-dashed reference lines and
+  highlighted bars.
 * `islh_stat_callout()` draws a big-number tile with its comparison and a
   direction arrow, from `islandepi::islh_compare_reference()` or from
-  numbers.
+  numbers. Missing fields in the row count as absent, `type = "count"` is
+  read, and a long comparison wraps onto two lines.
 * `islh_label_rate()` and `islh_label_pct()` round every number the same
   way: rates to one decimal place, percentages to whole numbers or one
   decimal place below 10%, with halves rounded away from zero as Excel does.
@@ -31,6 +35,8 @@ update. Each takes one long table with `area`, `period`, `value`, `lower` and
   (4 × 2.5 in). They draw text, lines and points 1.5 times larger, to suit
   the deck's 20-inch canvas, and the new `text_scale` argument sets this for
   any preset. Every PNG records its size, so it can be inserted at 100%.
+  Slide figures record the width their layout needs, and saving one much
+  narrower warns, naming a width that fits.
 * `islh_example_trends()` returns simulated rates for every area, to
   practise with.
 

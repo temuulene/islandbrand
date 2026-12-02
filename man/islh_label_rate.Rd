@@ -39,14 +39,19 @@ another.
 \item \code{islh_label_pct()} gives whole percentages, or one decimal place below
 10\%: \code{0.732} becomes \code{"73\%"} and \code{0.074} becomes \code{"7.4\%"}. The choice is
 made on the rounded value, so \code{0.0996} becomes \code{"10\%"}, not \code{"10.0\%"}.
+An exact zero is \code{"0\%"}.
 }
 
 Halves round away from zero, as Excel rounds, so a number drawn by R
 matches the same number typed from an Excel table. R's own \code{round()} and
 \code{format()} can round a half down: \code{round(0.25, 1)} is \code{0.2}.
 
-Both work on their own, in \code{\link[dplyr:mutate]{dplyr::mutate()}} for a label column, and as
-the \code{labels} of a ggplot2 scale: \code{scale_y_continuous(labels = islh_label_rate)}.
+Both work on their own, in \code{dplyr::mutate()} for a label column, and as
+the \code{labels} of a ggplot2 scale: \code{scale_y_continuous(labels = islh_label_rate)}. On a percentage axis, the rule above would write some
+ticks with a decimal place and others without, so fix the decimal places
+there instead: \code{labels = function(x) islh_label_pct(x, digits = 0)}. The
+slide figures do this for you, adding a decimal place only when the ticks
+need one.
 }
 \examples{
 islh_label_rate(c(422.27, 1234.56, 0.25, NA))
