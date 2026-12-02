@@ -185,12 +185,17 @@ in the *Surveillance figures* guide.
 
 ## Bars by region
 
-```{r bars, fig.alt="Horizontal bars for 2024, sorted from highest to lowest: Central Vancouver Island 580.5, North 550.6, Island Health 534.4 in dark blue, South 456.4, and British Columbia 448.4 in grey."}
+Recognized Island Health areas keep their fixed HSDA colours (Central in
+fern, North in thistle, South in blue) and short names automatically, while
+Island Health stays dark blue and BC stays grey. Set `area_colours = FALSE`
+to mute all non-comparator bars to light blue instead.
+
+```{r bars, fig.alt="Horizontal bars for 2024, sorted from highest to lowest: Central Island 580.5 in fern, North Island 550.6 in thistle, Island Health 534.4 in dark blue, South Island 456.4 in blue, and BC 448.4 in grey."}
 islh_bar_compare(
   trends[trends$period == 2024 & trends$level != "LHA", ],
   lower = lower,
   upper = upper,
-  title = "Central Island has the highest rate in 2024"
+  title = "Central and North Island lead in 2024"
 )
 ```
 
@@ -305,11 +310,15 @@ comparison <- data.frame(
 islh_stat_callout(comparison, label = "Island Health")
 ```
 
+For a larger callout frame (such as a half-slide tile), raise `base_size`
+and pass `width` in inches so the comparison note uses the full tile width
+instead of wrapping early.
+
 ## Saving for the deck
 
 The deck is 20 by 11.25 inches, one and a half times a standard slide. Its
-presets match the picture frames and draw text 1.5 times larger, so tick
-labels print at about 18 points:
+presets match the picture frames and draw text 1.75 times larger (1.65 times
+for `"phs_callout"`), so tick labels print at about 21 points:
 
 | Preset | Size (inches) | Frame |
 |---|---|---|
@@ -326,7 +335,7 @@ islh_save_plot("figures/trend-hsda.png", plot, preset = "phs_wide")
 Each PNG records its size, so PowerPoint inserts it at the size it was made.
 Insert it and leave it at 100%.
 
-Small multiples need the width of `"phs_half"` or `"phs_wide"`.
+Small multiples of 14 LHAs need the width of `"phs_wide"`.
 `islh_save_plot()` warns when a figure is saved too narrow for its layout,
 such as 14 panels at `"phs_third"`, and says what width would fit.
 

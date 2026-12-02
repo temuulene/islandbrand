@@ -29,8 +29,9 @@ islh_save_plot(
 \item{dpi}{Optional resolution override.}
 
 \item{text_scale}{Optional override for how much larger text, lines and
-points are drawn than the theme sets, such as \code{1.2}. Each preset has its
-own default: 1, or 1.5 for the PHS presets.}
+points are drawn than the theme sets, such as \code{2.0}. Each preset has its
+own default: 1, 1.75 for the PHS figure presets, and 1.65 for
+\code{"phs_callout"}.}
 
 \item{bg}{Background colour.}
 
@@ -58,10 +59,13 @@ and never stretch it. Stretching changes the text size and can distort it.
 
 
 The population health status (PHS) update deck uses a 20 by 11.25 inch
-canvas, one and a half times a standard slide. Its presets draw text, lines
-and points 1.5 times larger (\code{text_scale = 1.5}), so a figure made with the
-default \code{theme_islh(base_size = 13)} shows tick labels at about 18 points
-on that canvas. A figure made for a report needs no changes: save it again
+canvas, one and a half times a standard slide. Its figure presets draw text,
+lines and points 1.75 times larger (\code{text_scale = 1.75}), so a figure made
+with the default \code{theme_islh(base_size = 13)} shows base text around 23
+points and tick labels around 21 points on that canvas while keeping dense
+14-area layouts uncrowded. \code{"phs_callout"} uses \code{text_scale = 1.65}. Pass a
+larger \code{text_scale} (such as \code{2.0}) on simpler figures if you want even
+larger labels. A figure made for a report needs no changes: save it again
 with a PHS preset.
 }
 

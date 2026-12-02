@@ -402,11 +402,36 @@ test_that("the width warning names a preset at the same text size", {
   path <- withr::local_tempfile(fileext = ".png")
   expect_warning(
     islh_save_plot(path, plot, preset = "phs_third", dpi = 20),
-    "phs_half"
+    "phs_wide"
   )
   expect_warning(
     islh_save_plot(path, plot, preset = "half_width", dpi = 20),
     "report"
   )
   expect_no_warning(islh_save_plot(path, plot, preset = "report", dpi = 20))
+})
+
+test_that("islh_stat_callout() width avoids premature wrap and keeps ordered slots", {
+  local_font_off()
+  note_of <- function(plot) {
+    labels <- unlist(lapply(plot$layers, function(layer) {
+      layer$aes_params$label
+    }))
+    unname(labels[grepl("than|Similar", labels)])
+  }
+  wide_tile <- islh_stat_callout(
+    534.4,
+    reference = 448.4,
+    direction = "higher",
+    label = "Island Health",
+    reference_label = "British Columbia",
+    unit = "per 100,000",
+    base_size = 34,
+    width = 9
+  )
+  expect_false(grepl("\n", note_of(wide_tile), fixed = TRUE))
+  slots <- .islh_callout_layout(TRUE, TRUE, 2L)
+  expect_gt(slots$label_y, slots$num_y)
+  expect_gt(slots$num_y, slots$unit_y)
+  expect_gt(slots$unit_y, slots$note_y)
 })

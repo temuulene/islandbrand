@@ -337,7 +337,7 @@
     }
   }
 
-  label_pt <- base_size * 0.85
+  label_pt <- base_size * 0.76
   label_width <- .islh_text_width_pt(rows$.label, label_pt)
 
   plot <- ggplot2::ggplot(rows, ggplot2::aes(y = .data$.name))
@@ -373,17 +373,18 @@
         fill = "white",
         colour = islh_hex("grey", 45),
         stroke = 0.9,
-        size = 2.6
+        size = 2.4
       )
   }
   plot <- plot +
     ggplot2::geom_point(
       ggplot2::aes(x = .data$.last, colour = I(.data$.colour)),
-      size = 3.4
+      size = 3.0
     ) +
     .islh_geom_label_halo(
       ggplot2::aes(x = .data$.label_at, label = .data$.label),
       hjust = 0,
+      padding = 0.05,
       size = label_pt / ggplot2::.pt,
       fontface = "bold",
       colour = islh_hex("grey", 15),
@@ -414,6 +415,7 @@
     theme_islh(base_size = base_size, grid = "x") +
     ggplot2::theme(
       legend.position = "none",
+      axis.text.y = ggplot2::element_text(size = ggplot2::rel(0.84)),
       axis.line.y = ggplot2::element_blank(),
       axis.ticks.y = ggplot2::element_blank(),
       plot.margin = ggplot2::margin(6, label_width + 18, 6, 6)
@@ -434,11 +436,11 @@
           hjust = 0,
           vjust = 0.5,
           face = "bold",
-          size = ggplot2::rel(0.9),
+          size = ggplot2::rel(0.86),
           colour = islh_hex("blue", 20),
           margin = ggplot2::margin(r = 8)
         ),
-        panel.spacing.y = grid::unit(10, "pt")
+        panel.spacing.y = grid::unit(6, "pt")
       )
   }
   plot
@@ -853,14 +855,17 @@
   y_vals <- c(df$.y, if (band) c(df$.lower, df$.upper))
   use_zero <- .islh_resolve_zero(zero, y_vals, call = call)
 
-  key <- .islh_small_multiples_key(
-    styles,
-    parts$comparator_levels,
-    df$.group,
-    parts$latest,
-    fmt,
-    context = context,
-    area_names = area_names
+  key <- .islh_wrap_note(
+    .islh_small_multiples_key(
+      styles,
+      parts$comparator_levels,
+      df$.group,
+      parts$latest,
+      fmt,
+      context = context,
+      area_names = area_names
+    ),
+    width = 76L
   )
   caption <- if (is.null(labels$caption)) {
     key
@@ -878,7 +883,8 @@
     band = band,
     context = context,
     zero = use_zero,
-    base_size = base_size
+    base_size = base_size,
+    width = 460
   ) +
     ggplot2::labs(
       title = labels$title,
@@ -1001,17 +1007,14 @@
   if (nrow(ends) > 0L) {
     ends$.panel <- factor(hsda_map[ends$.group], levels = hsda_short_levels)
     ends$.colour <- unname(hi_colours[ends$.group])
-    ends$.label <- paste0(
-      vapply(
-        ends$.group,
-        .islh_display_name,
-        character(1),
-        area_names = area_names,
-        USE.NAMES = FALSE
-      ),
-      ": ",
-      fmt$label(ends$.y)
+    disp <- vapply(
+      ends$.group,
+      .islh_display_name,
+      character(1),
+      area_names = area_names,
+      USE.NAMES = FALSE
     )
+    ends$.label <- paste0(disp, ": ", fmt$label(ends$.y))
   }
 
   use_zero <- .islh_resolve_zero(zero, df$.y, call = call)
@@ -1020,7 +1023,7 @@
   if (!is.finite(y_span) || y_span == 0) {
     y_span <- max(abs(y_values), 1, na.rm = TRUE)
   }
-  label_pt <- base_size * 0.8
+  label_pt <- base_size * 0.72
   if (nrow(ends) > 0L) {
     # Place each spotlight label directly above the top line or below the
     # bottom line inside the panel right-aligned at the last x, so panels stay
@@ -1109,6 +1112,7 @@
         hjust = 1,
         alpha = 0.85,
         padding = 0.12,
+        lineheight = 0.92,
         size = label_pt / ggplot2::.pt,
         fontface = "bold",
         family = .islh_font()
@@ -1134,7 +1138,13 @@
     ggplot2::theme(
       legend.position = "none",
       axis.text.x = ggplot2::element_text(size = ggplot2::rel(0.82)),
-      panel.spacing.x = grid::unit(24, "pt"),
+      panel.spacing.x = grid::unit(max(24, round(base_size * 1.9)), "pt"),
+      plot.margin = ggplot2::margin(
+        t = 8,
+        r = max(14, round(base_size * 0.9)),
+        b = 8,
+        l = 8
+      ),
       strip.text = ggplot2::element_text(
         size = ggplot2::rel(1.0),
         face = "bold",
@@ -1549,18 +1559,19 @@
     theme_islh(base_size = base_size) +
     ggplot2::theme(
       legend.position = "none",
-      plot.subtitle = ggplot2::element_text(margin = ggplot2::margin(b = 12)),
-      axis.text.x = ggplot2::element_text(size = ggplot2::rel(0.76)),
+      plot.subtitle = ggplot2::element_text(margin = ggplot2::margin(b = 10)),
+      axis.text.x = ggplot2::element_text(size = ggplot2::rel(0.74)),
+      axis.text.y = ggplot2::element_text(size = ggplot2::rel(0.76)),
       strip.text = ggplot2::element_text(
         size = ggplot2::rel(strip_rel),
-        lineheight = 1.02,
+        lineheight = 1.0,
         colour = islh_hex("grey", 15),
-        margin = ggplot2::margin(t = 1, b = if (value_in_strip) 4 else 2)
+        margin = ggplot2::margin(t = 1, b = if (value_in_strip) 3 else 2)
       ),
       strip.clip = "off",
-      panel.spacing.x = grid::unit(if (value_in_strip) 28 else 32, "pt"),
-      panel.spacing.y = grid::unit(12, "pt"),
-      plot.margin = ggplot2::margin(6, 14, 6, 6)
+      panel.spacing.x = grid::unit(if (value_in_strip) 24 else 32, "pt"),
+      panel.spacing.y = grid::unit(10, "pt"),
+      plot.margin = ggplot2::margin(6, 22, 6, 6)
     )
 }
 
@@ -1569,7 +1580,7 @@
   n_cols,
   base_size,
   width = 500,
-  smallest = 0.72
+  smallest = 0.64
 ) {
   column_pt <- width / n_cols
   rel <- 0.80

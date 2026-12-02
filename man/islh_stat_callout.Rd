@@ -14,7 +14,8 @@ islh_stat_callout(
   per = NULL,
   unit = NULL,
   higher_is = c("neutral", "better", "worse"),
-  base_size = 13
+  base_size = 13,
+  width = NULL
 )
 }
 \arguments{
@@ -51,6 +52,10 @@ rate from a data frame it defaults to the rate's scale.}
 colour.}
 
 \item{base_size}{Base font size in points.}
+
+\item{width}{Optional tile width in inches, used to wrap long comparison
+notes when saving wider than \code{"phs_callout"} (4 inches). With \code{NULL},
+notes wrap to fit a \code{"phs_callout"} tile.}
 }
 \value{
 A ggplot object.

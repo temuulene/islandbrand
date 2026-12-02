@@ -1,17 +1,18 @@
 # Standard output sizes. The PHS presets match the picture frames of the
 # population health status update deck, a 20 by 11.25 inch canvas: one and a
-# half times a standard 13.33 by 7.5 inch slide. Text drawn at the report
-# size would look two thirds as large there, so those presets scale text,
-# lines and points by 1.5 as they draw. Base text of 13 points then prints at
-# 19.5, and tick labels at about 18.
+# half times a standard 13.33 by 7.5 inch slide. Scaling text, lines and points
+# by 1.75 on the figure frames brings default 13-point base text to about 23
+# points (tick labels around 21 points) while leaving room for 14-area layouts
+# on `phs_wide`. The compact 4 by 2.5 inch callout tile uses 1.65 so headline
+# numbers print around 52 points with generous room for wrapped notes.
 .islh_save_presets <- list(
   report = c(width = 6.5, height = 4.2, dpi = 300, text_scale = 1),
   slide = c(width = 10, height = 5.625, dpi = 192, text_scale = 1),
   half_width = c(width = 3.15, height = 3.5, dpi = 300, text_scale = 1),
-  phs_wide = c(width = 13, height = 6, dpi = 200, text_scale = 1.5),
-  phs_half = c(width = 10, height = 6, dpi = 200, text_scale = 1.5),
-  phs_third = c(width = 6.5, height = 6, dpi = 200, text_scale = 1.5),
-  phs_callout = c(width = 4, height = 2.5, dpi = 200, text_scale = 1.5)
+  phs_wide = c(width = 13, height = 6, dpi = 200, text_scale = 1.75),
+  phs_half = c(width = 10, height = 6, dpi = 200, text_scale = 1.75),
+  phs_third = c(width = 6.5, height = 6, dpi = 200, text_scale = 1.75),
+  phs_callout = c(width = 4, height = 2.5, dpi = 200, text_scale = 1.65)
 )
 
 #' Save an Island Health plot with a standard size
@@ -33,10 +34,13 @@
 #' | `"phs_callout"` | 4 × 2.5 | A number tile from [islh_stat_callout()] |
 #'
 #' The population health status (PHS) update deck uses a 20 by 11.25 inch
-#' canvas, one and a half times a standard slide. Its presets draw text, lines
-#' and points 1.5 times larger (`text_scale = 1.5`), so a figure made with the
-#' default `theme_islh(base_size = 13)` shows tick labels at about 18 points
-#' on that canvas. A figure made for a report needs no changes: save it again
+#' canvas, one and a half times a standard slide. Its figure presets draw text,
+#' lines and points 1.75 times larger (`text_scale = 1.75`), so a figure made
+#' with the default `theme_islh(base_size = 13)` shows base text around 23
+#' points and tick labels around 21 points on that canvas while keeping dense
+#' 14-area layouts uncrowded. `"phs_callout"` uses `text_scale = 1.65`. Pass a
+#' larger `text_scale` (such as `2.0`) on simpler figures if you want even
+#' larger labels. A figure made for a report needs no changes: save it again
 #' with a PHS preset.
 #'
 #' @param filename Output PNG filename.
@@ -45,8 +49,9 @@
 #' @param width,height Optional size overrides in inches.
 #' @param dpi Optional resolution override.
 #' @param text_scale Optional override for how much larger text, lines and
-#'   points are drawn than the theme sets, such as `1.2`. Each preset has its
-#'   own default: 1, or 1.5 for the PHS presets.
+#'   points are drawn than the theme sets, such as `2.0`. Each preset has its
+#'   own default: 1, 1.75 for the PHS figure presets, and 1.65 for
+#'   `"phs_callout"`.
 #' @param bg Background colour.
 #' @param ... Additional arguments passed to `ggplot2::ggsave()`.
 #'
