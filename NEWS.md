@@ -54,6 +54,8 @@ update. Each takes one long table with `area`, `period`, `value`, `lower` and
   warning. They also accept the short HSDA names `"South Island"`,
   `"Central Island"` and `"North Island"`, and `"BC"`.
 * `islh_areas(comparators = TRUE)` lists the two comparators with the areas.
+* The minimum `ggplot2` version is now 3.5.2, which exports `is_ggplot()`
+  that current `patchwork` needs for the sparkbar and HSDA rows layouts.
 * `islh_area_name()` writes area names one way, official or short, from any
   name, code or common spelling.
 

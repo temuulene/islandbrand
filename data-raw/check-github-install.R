@@ -86,7 +86,7 @@ check_github_install <- function(repo, candidate = NULL) {
     message("Candidate checkout installed by the same source-install route.")
   }
   stopifnot(requireNamespace("islandbrand", quietly = TRUE))
-  stopifnot(utils::packageVersion("ggplot2") >= "3.5.0")
+  stopifnot(utils::packageVersion("ggplot2") >= "3.5.2")
   counts <- data.frame(
     week = as.Date("2026-01-04") + 7 * 0:1,
     cases = c(10, 15)

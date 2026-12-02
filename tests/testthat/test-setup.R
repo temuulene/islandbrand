@@ -99,7 +99,7 @@ test_that("the install command never reaches for pak or a source build", {
 })
 
 test_that("a package that is present but too old is reported as such", {
-  # Found by running the code: the discrete scales need ggplot2 >= 3.5.0 and
+  # Found by running the code: islandbrand needs ggplot2 >= 3.5.2 and
   # islh_flextable() needs flextable >= 0.9.10. Without this gate both fail
   # inside the other package with a message that names neither.
   minimums <- islandbrand:::.islh_min_versions

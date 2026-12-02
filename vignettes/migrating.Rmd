@@ -126,10 +126,11 @@ That prints the path when the file is tracked. If it prints nothing, see
 
 The package declares minimum versions the script never did:
 
-- **ggplot2 3.5.0** for the colour scales. On an older ggplot2 they used to
-  fail inside ggplot2 with `argument "scale_name" is missing`. R now refuses
-  to load `islandbrand` with an older ggplot2, and says which version it
-  needs.
+- **ggplot2 3.5.2** for the colour scales and patchwork-backed slide layouts.
+  ggplot2 3.5.2 exports `is_ggplot()`, which current patchwork needs for the
+  sparkbar and HSDA rows layouts (and older versions below 3.5.0 failed on
+  `scale_name`). R now refuses to load `islandbrand` with an older ggplot2,
+  and says which version it needs.
 - **flextable 0.9.10** for `islh_flextable()`. On an older flextable it used to
   fail with `unused argument (repeat_headers = TRUE)`. Now `islh_setup()` and
   every Word table function, including a direct `islh_flextable()` call,
