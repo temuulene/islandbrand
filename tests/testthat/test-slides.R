@@ -442,3 +442,145 @@ test_that("islh_stat_callout() builds the comparison sentence", {
   expect_error(islh_stat_callout(1, direction = "up"), "higher")
   expect_error(islh_stat_callout(data.frame(value = 1:2)), "one-row")
 })
+
+test_that("qualitative and line palettes separate lightness for colour vision", {
+  qual <- .islh_pal_qualitative(5)
+  lines <- .islh_pal_lines()
+  expected <- c(
+    islh_hex("blue", 35),
+    islh_hex("thistle", 60),
+    islh_hex("fern", 40),
+    islh_hex("cedar", 60)
+  )
+  expect_equal(qual[1:4], expected)
+  expect_equal(lines[1:4], expected)
+  expect_true(all(.islh_contrast_ratio(qual, "#FFFFFF") >= 3))
+  expect_true(all(.islh_contrast_ratio(lines, "#FFFFFF") >= 3))
+})
+
+test_that("end-year confidence whiskers dodge apart when intervals overlap", {
+  local_font_off()
+  trends <- islh_example_trends()
+  hsda <- trends[trends$level != "LHA", ]
+  plot <- islh_trend_plot(hsda, lower = lower, upper = upper)
+  eb_idx <- which(vapply(
+    plot$layers,
+    function(l) inherits(l$geom, "GeomErrorbar"),
+    logical(1)
+  ))
+  expect_length(eb_idx, 1L)
+  eb <- ggplot2::layer_data(plot, eb_idx)
+  # Central, North and Island Health overlap at 2024, so at least 2 distinct
+  # x columns are used instead of stacking every whisker at x = 2024.
+  expect_gte(length(unique(round(eb$x, 4))), 2L)
+})
+
+test_that("auto-layout message only suggests layouts that work on the data", {
+  local_font_off()
+  trends <- islh_example_trends()
+  lha <- trends[trends$level != "HSDA", ]
+  msgs_lha <- character()
+  withCallingHandlers(
+    islh_trend_plot(lha),
+    message = function(m) {
+      msgs_lha <<- c(msgs_lha, conditionMessage(m))
+      invokeRestart("muffleMessage")
+    }
+  )
+  joined_lha <- paste(msgs_lha, collapse = " ")
+  expect_match(joined_lha, "hsda_spotlight")
+  expect_no_match(joined_lha, '"lines"')
+
+  other <- data.frame(
+    period = rep(2020:2024, each = 6),
+    area = rep(paste("Group", 1:6), 5),
+    value = seq_len(30)
+  )
+  msgs_other <- character()
+  withCallingHandlers(
+    islh_trend_plot(other),
+    message = function(m) {
+      msgs_other <<- c(msgs_other, conditionMessage(m))
+      invokeRestart("muffleMessage")
+    }
+  )
+  joined_other <- paste(msgs_other, collapse = " ")
+  expect_match(joined_other, "sparkbar")
+  expect_no_match(joined_other, "hsda_spotlight")
+  expect_no_match(joined_other, '"lines"')
+})
+
+test_that("dumbbell and sparkbar value labels use knockout backgrounds", {
+  local_font_off()
+  trends <- islh_example_trends()
+  lha <- trends[trends$level != "HSDA", ]
+  db <- suppressMessages(islh_trend_plot(lha))
+  expect_true(any(vapply(
+    db$layers,
+    function(l) inherits(l$geom, "GeomLabel"),
+    logical(1)
+  )))
+
+  skip_if_not_installed("patchwork")
+  sb <- islh_trend_plot(lha, layout = "sparkbar", lower = lower, upper = upper)
+  expect_true(any(vapply(
+    sb[[2]]$layers,
+    function(l) inherits(l$geom, "GeomLabel"),
+    logical(1)
+  )))
+})
+
+test_that("hsda_spotlight warns when a highlight name does not match", {
+  local_font_off()
+  trends <- islh_example_trends()
+  lha <- trends[trends$level != "HSDA", ]
+  expect_warning(
+    islh_trend_plot(
+      lha,
+      layout = "hsda_spotlight",
+      highlight = c("Comox Vally", "Oceanside")
+    ),
+    "Comox Vally"
+  )
+})
+
+test_that("hsda row key shows each HSDA colour rather than a single blue line", {
+  local_font_off()
+  skip_if_not_installed("patchwork")
+  trends <- islh_example_trends()
+  lha <- trends[trends$level != "HSDA", ]
+  plot <- islh_trend_plot(lha, layout = "hsda")
+  key_plot <- plot[[1]]
+  # Patchwork wraps the key ggplot inside wrap_elements().
+  key_obj <- key_plot$patches$plots[[1]]
+  if (is.null(key_obj)) {
+    key_obj <- key_plot
+  }
+  # Also verify the helper directly for its colour entries.
+  parts <- .islh_small_multiples_parts(
+    transform(
+      lha,
+      .x = period,
+      .y = value,
+      .group = as.character(area),
+      .facet = NA
+    ),
+    .islh_group_styles(unique(as.character(lha$area)), c("Island Health", "British Columbia")),
+    .islh_value_format("rate"),
+    sort = TRUE,
+    group_by = "hsda",
+    area_names = "short"
+  )
+  key <- .islh_trend_key(
+    parts,
+    .islh_group_styles(unique(as.character(lha$area)), c("Island Health", "British Columbia")),
+    .islh_value_format("rate"),
+    base_size = 13,
+    context = "range",
+    rows = islh_areas("hsda")$name
+  )
+  keys <- levels(key$data$key)
+  expect_contains(keys, c("South", "Central", "North"))
+  expect_false("This area" %in% keys)
+})
+

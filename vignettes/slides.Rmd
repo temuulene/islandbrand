@@ -241,7 +241,7 @@ islh_bar_compare(
 
 ## Bars by age group and sex
 
-```{r age-sex, fig.alt="Paired bars for five age groups, female in thistle pink and male in deep blue. Rates rise with age, from about 13 per 100,000 under 20 to about 300 at 80 and over, and are higher in females in every age group."}
+```{r age-sex, fig.alt="Paired bars for five age groups, female in thistle and male in deep blue. Rates rise with age, from about 13 per 100,000 under 20 to about 300 at 80 and over, and are higher in females in every age group."}
 rates <- data.frame(
   age_group = rep(c("0-19", "20-39", "40-59", "60-79", "80+"), each = 2),
   sex = rep(c("Female", "Male"), times = 5),

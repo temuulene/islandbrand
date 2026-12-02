@@ -7,17 +7,18 @@
 
 # Colours for groups that are neither areas nor comparators, such as age
 # groups or programmes. Blue 20 and Grey 45 are left out because Island
-# Health and British Columbia own them. Every one reaches 4.5:1 against
-# white, so it can colour a line, the text that names it, and a bar with a
-# white label. Blue 45 rather than the primary Blue 50 for that reason: Blue
-# 50 is 4.45:1.
+# Health and British Columbia own them. Lightness steps between Blue 35,
+# Thistle 60, Fern 40 and Cedar 60 keep every pair distinct in normal and
+# colour-blind vision; each reaches 3:1 against white and 4.5:1 with either
+# white or Grey 10 text (end-of-line labels are darkened to 4.5:1 by
+# .islh_label_colour()).
 .islh_pal_lines <- function() {
   if (is.null(.islh_state$pal_lines)) {
     .islh_state$pal_lines <- c(
-      islh_hex("blue", 45),
-      islh_hex("thistle", 50),
-      islh_hex("fern", 45),
-      islh_hex("cedar", 50),
+      islh_hex("blue", 35),
+      islh_hex("thistle", 60),
+      islh_hex("fern", 40),
+      islh_hex("cedar", 60),
       islh_hex("thistle", 30)
     )
   }

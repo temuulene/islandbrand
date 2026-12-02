@@ -277,7 +277,7 @@
   if (!is.finite(span) || span == 0) {
     span <- max(abs(all_vals), 1, na.rm = TRUE)
   }
-  rows$.label_at <- rows$.label_x + 0.02 * span
+  rows$.label_at <- rows$.label_x + 0.025 * span
 
   start_lbl <- .islh_period_text(valid$.x[1])
   end_lbl <- .islh_period_text(valid$.x[nrow(valid)])
@@ -356,9 +356,12 @@
       ggplot2::aes(x = .data$.last, colour = I(.data$.colour)),
       size = 3.4
     ) +
-    ggplot2::geom_text(
+    ggplot2::geom_label(
       ggplot2::aes(x = .data$.label_at, label = .data$.label),
       hjust = 0,
+      fill = grDevices::adjustcolor("white", alpha.f = 0.9),
+      linewidth = 0,
+      label.padding = grid::unit(0.1, "lines"),
       size = label_pt / ggplot2::.pt,
       fontface = "bold",
       colour = islh_hex("grey", 15),
@@ -541,40 +544,67 @@
   start_lbl <- .islh_period_text(valid$.x[1])
   end_lbl <- .islh_period_text(valid$.x[nrow(valid)])
 
-  # Row ticks on left sparkline match row_in_facet integers.
-  left_plot <- ggplot2::ggplot(
-    sub_df,
-    ggplot2::aes(x = .data$.xpos, y = .data$.spark_y, group = .data$.group)
-  )
+  # Left panel: centered sparklines aligned with each row's discrete name.
+  if (by_hsda) {
+    left_plot <- ggplot2::ggplot(
+      sub_df,
+      ggplot2::aes(x = .data$.xpos, y = .data$.name)
+    ) +
+      ggplot2::geom_blank()
+  } else {
+    left_plot <- ggplot2::ggplot(
+      sub_df,
+      ggplot2::aes(x = .data$.xpos, y = .data$.spark_y, group = .data$.group)
+    )
+  }
   if (!is.null(ih_spark)) {
     left_plot <- left_plot +
       ggplot2::geom_line(
         data = ih_spark,
+        ggplot2::aes(
+          x = .data$.xpos,
+          y = .data$.spark_y,
+          group = .data$.group
+        ),
         colour = islh_hex("grey", 80),
         linewidth = 0.5
       )
   }
   left_plot <- left_plot +
     ggplot2::geom_line(
-      ggplot2::aes(colour = I(.data$.colour)),
+      ggplot2::aes(
+        x = .data$.xpos,
+        y = .data$.spark_y,
+        group = .data$.group,
+        colour = I(.data$.colour)
+      ),
       linewidth = 1.0
     ) +
     ggplot2::geom_point(
       data = sub_ends,
-      ggplot2::aes(colour = I(.data$.colour)),
+      ggplot2::aes(
+        x = .data$.xpos,
+        y = .data$.spark_y,
+        colour = I(.data$.colour)
+      ),
       size = 1.8
     ) +
     axis$scale +
-    ggplot2::scale_y_continuous(
-      breaks = function(limits) {
-        seq(ceiling(limits[1]), floor(limits[2]))
-      },
-      labels = function(b) {
-        # Replaced cleanly per facet below when grouped, or directly here.
-        if (by_hsda) rep("", length(b)) else row_levels[b]
-      },
-      expand = ggplot2::expansion(add = c(0.5, 0.5))
-    ) +
+    (if (!by_hsda) {
+      ggplot2::scale_y_continuous(
+        breaks = seq_along(row_levels),
+        labels = row_levels,
+        expand = ggplot2::expansion(add = c(0.6, 0.6))
+      )
+    }) +
+    (if (by_hsda) {
+      ggplot2::facet_grid(
+        rows = ggplot2::vars(.data$.hsda),
+        scales = "free_y",
+        space = "free_y",
+        switch = "y"
+      )
+    }) +
     ggplot2::labs(
       title = paste0(start_lbl, "\u2013", end_lbl, " trend"),
       x = NULL,
@@ -590,75 +620,12 @@
       ),
       axis.line.y = ggplot2::element_blank(),
       axis.ticks.y = ggplot2::element_blank(),
+      axis.text.x = ggplot2::element_text(margin = ggplot2::margin(t = 4)),
       plot.margin = ggplot2::margin(4, 10, 4, 6)
     )
-
-  # When grouped by HSDA, map row labels directly via discrete y on the right
-  # panel? Better: put the area names on the LEFT panel via discrete factor
-  # scale on the right or via a clean labeller! Wait: ggplot2 allows continuous
-  # sparklines on a discrete y axis by using numeric(factor) inside each facet!
-  # To keep the left y-axis labelled with the exact LHA names even with facets,
-  # put the discrete factor y on the left using a geom_blank()!
   if (by_hsda) {
-    left_plot <- ggplot2::ggplot(
-      sub_df,
-      ggplot2::aes(x = .data$.xpos, y = .data$.name)
-    ) +
-      ggplot2::geom_blank()
-    if (!is.null(ih_spark)) {
-      left_plot <- left_plot +
-        ggplot2::geom_line(
-          data = ih_spark,
-          ggplot2::aes(
-            x = .data$.xpos,
-            y = .data$.spark_y,
-            group = .data$.group
-          ),
-          colour = islh_hex("grey", 80),
-          linewidth = 0.5
-        )
-    }
     left_plot <- left_plot +
-      ggplot2::geom_line(
-        ggplot2::aes(
-          x = .data$.xpos,
-          y = .data$.spark_y,
-          group = .data$.group,
-          colour = I(.data$.colour)
-        ),
-        linewidth = 1.0
-      ) +
-      ggplot2::geom_point(
-        data = sub_ends,
-        ggplot2::aes(
-          x = .data$.xpos,
-          y = .data$.spark_y,
-          colour = I(.data$.colour)
-        ),
-        size = 1.8
-      ) +
-      axis$scale +
-      ggplot2::facet_grid(
-        rows = ggplot2::vars(.data$.hsda),
-        scales = "free_y",
-        space = "free_y",
-        switch = "y"
-      ) +
-      ggplot2::labs(
-        title = paste0(start_lbl, "\u2013", end_lbl, " trend"),
-        x = NULL,
-        y = NULL
-      ) +
-      theme_islh(base_size = base_size, grid = "none") +
       ggplot2::theme(
-        plot.title = ggplot2::element_text(
-          size = ggplot2::rel(0.92),
-          face = "bold",
-          colour = islh_hex("grey", 25),
-          margin = ggplot2::margin(b = 4)
-        ),
-        axis.line.y = ggplot2::element_blank(),
-        axis.ticks.y = ggplot2::element_blank(),
         strip.placement = "outside",
         strip.text.y.left = ggplot2::element_text(
           angle = 0,
@@ -669,12 +636,11 @@
           colour = islh_hex("blue", 20),
           margin = ggplot2::margin(r = 6)
         ),
-        panel.spacing.y = grid::unit(8, "pt"),
-        plot.margin = ggplot2::margin(4, 10, 4, 6)
+        panel.spacing.y = grid::unit(8, "pt")
       )
   }
 
-  # Right panel: latest value dot (+ optional 95% CI whisker) & comparator lines.
+  # Right panel: latest value dot (+ optional 95% CI whisker) & comparators.
   comp_rows <- last[last$.group %in% comparator_levels, , drop = FALSE]
   comp_rows$.colour <- styles$colour[match(comp_rows$.group, styles$level)]
   comp_rows$.linetype <- styles$linetype[match(comp_rows$.group, styles$level)]
@@ -733,9 +699,12 @@
       ggplot2::aes(x = .data$.y, colour = I(.data$.colour)),
       size = 3.2
     ) +
-    ggplot2::geom_text(
+    ggplot2::geom_label(
       ggplot2::aes(x = .data$.label_at, label = .data$.label),
       hjust = 0,
+      fill = grDevices::adjustcolor("white", alpha.f = 0.9),
+      linewidth = 0,
+      label.padding = grid::unit(0.1, "lines"),
       size = label_pt / ggplot2::.pt,
       fontface = "bold",
       colour = islh_hex("grey", 15),
@@ -772,6 +741,15 @@
         colour = islh_hex("grey", 25),
         margin = ggplot2::margin(b = 4)
       ),
+      axis.line.x = ggplot2::element_line(
+        colour = islh_hex("grey", 50),
+        linewidth = 0.4
+      ),
+      axis.ticks.x = ggplot2::element_line(
+        colour = islh_hex("grey", 50),
+        linewidth = 0.4
+      ),
+      axis.text.x = ggplot2::element_text(margin = ggplot2::margin(t = 4)),
       axis.text.y = ggplot2::element_blank(),
       axis.line.y = ggplot2::element_blank(),
       axis.ticks.y = ggplot2::element_blank(),
@@ -782,10 +760,12 @@
       ggplot2::facet_grid(
         rows = ggplot2::vars(.data$.hsda),
         scales = "free_y",
-        space = "free_y"
+        space = "free_y",
+        switch = "y"
       ) +
       ggplot2::theme(
-        strip.text.y = ggplot2::element_blank(),
+        strip.placement = "outside",
+        strip.text.y.left = ggplot2::element_blank(),
         panel.spacing.y = grid::unit(8, "pt")
       )
   }
@@ -958,10 +938,22 @@
   } else if (!(length(highlight) == 1L && identical(highlight, "none"))) {
     lookup <- .islh_area_lookup()
     key <- function(x) tolower(trimws(as.character(x)))
-    hi_official <- unname(lookup[key(highlight)])
+    hi_keys <- key(highlight)
+    hi_official <- unname(lookup[hi_keys])
+    sub_keys <- key(subjects)
+    hit <- (!is.na(hi_official) & hi_official %in% official) |
+      hi_keys %in% sub_keys
+    if (any(!hit)) {
+      unmatched <- highlight[!hit]
+      .islh_warn(c(
+        "Some {.arg highlight} names did not match any area in {.arg data}:
+         {.val {unmatched}}.",
+        i = "Check spelling or use {.code highlight = \"extremes\"}."
+      ))
+    }
     matched <- subjects[
       (!is.na(official) & official %in% hi_official[!is.na(hi_official)]) |
-        key(subjects) %in% key(highlight)
+        sub_keys %in% hi_keys
     ]
     focus_cols <- .islh_subject_focus_colours(styles)
     hi_groups <- matched
@@ -1179,7 +1171,7 @@
     "North Vancouver Island" = "thistle"
   )
   row_panels <- lapply(rows, function(row) parts$subjects[subject_hsda == row])
-  width <- 540
+  width <- 460
   strip_rel <- min(vapply(
     row_panels,
     function(panels) {
@@ -1188,7 +1180,7 @@
         length(panels),
         base_size,
         width,
-        0.65
+        0.58
       )
     },
     numeric(1)
@@ -1211,7 +1203,8 @@
       base_size = base_size,
       limits = limits,
       strip_rel = strip_rel,
-      width = width
+      width = width,
+      value_in_strip = FALSE
     ) +
       ggplot2::labs(
         x = if (last_row) labels$x else NULL,
@@ -1232,7 +1225,7 @@
           fill = islh_hex(family, 96),
           colour = NA
         ),
-        plot.margin = ggplot2::margin(4, 8, 4, 4)
+        plot.margin = ggplot2::margin(3, 36, 3, 4)
       )
     if (!last_row) {
       plot <- plot +
@@ -1244,8 +1237,15 @@
     plot
   })
 
-  key <- .islh_trend_key(parts, styles, fmt, base_size, context = context)
-  key_height <- grid::unit(base_size * 1.9, "pt")
+  key <- .islh_trend_key(
+    parts,
+    styles,
+    fmt,
+    base_size,
+    context = context,
+    rows = rows
+  )
+  key_height <- grid::unit(base_size * 1.4, "pt")
   layout <- patchwork::wrap_plots(
     c(list(patchwork::wrap_elements(full = key)), row_plots),
     ncol = 1,
@@ -1395,7 +1395,8 @@
   base_size,
   limits = NULL,
   strip_rel = NULL,
-  width = 500
+  width = 500,
+  value_in_strip = TRUE
 ) {
   keep <- function(part) {
     part <- part[part$.panel %in% panels, , drop = FALSE]
@@ -1414,8 +1415,10 @@
   }
   wrap_at <- .islh_strip_wrap(panel_names, n_cols, base_size, strip_rel, width)
 
-  # Two-line panel header: wrapped area name on top, latest value on its own
-  # line underneath, so long names and values can never collide horizontally.
+  # In the standalone grid, put name and latest value on two lines in the strip
+  # so they never collide horizontally. In the stacked HSDA rows, keep a
+  # compact strip and draw the latest value beside each line end to preserve
+  # vertical plot height.
   val_map <- stats::setNames(
     parts$ends$.label[match(panels, parts$ends$.panel)],
     panels
@@ -1428,6 +1431,9 @@
           strwrap(parts$display[[p]], width = wrap_at),
           collapse = "\n"
         )
+        if (!value_in_strip) {
+          return(nm)
+        }
         val <- val_map[[p]]
         if (is.na(val)) nm else paste0(nm, "\n", val)
       },
@@ -1482,7 +1488,7 @@
         linewidth = 0.55
       )
   }
-  plot +
+  plot <- plot +
     ggplot2::geom_line(
       data = focus,
       ggplot2::aes(colour = I(.data$.focus_colour)),
@@ -1492,7 +1498,25 @@
       data = ends,
       ggplot2::aes(colour = I(.data$.focus_colour)),
       size = 2.0
-    ) +
+    )
+  if (!value_in_strip && nrow(ends) > 0L) {
+    ends$.label_x <- ends$.xpos + 0.04 * parts$x_span
+    plot <- plot +
+      ggplot2::geom_text(
+        data = ends,
+        ggplot2::aes(
+          x = .data$.label_x,
+          y = .data$.y,
+          label = .data$.label,
+          colour = I(.data$.focus_colour)
+        ),
+        hjust = 0,
+        size = base_size * 0.72 / ggplot2::.pt,
+        fontface = "bold",
+        family = .islh_font()
+      )
+  }
+  plot +
     ggplot2::facet_wrap(
       ggplot2::vars(.data$.panel),
       ncol = n_cols,
@@ -1511,12 +1535,12 @@
       axis.text.x = ggplot2::element_text(size = ggplot2::rel(0.76)),
       strip.text = ggplot2::element_text(
         size = ggplot2::rel(strip_rel),
-        lineheight = 1.08,
+        lineheight = 1.02,
         colour = islh_hex("grey", 15),
-        margin = ggplot2::margin(t = 2, b = 6)
+        margin = ggplot2::margin(t = 1, b = if (value_in_strip) 4 else 2)
       ),
       strip.clip = "off",
-      panel.spacing.x = grid::unit(22, "pt"),
+      panel.spacing.x = grid::unit(if (value_in_strip) 28 else 32, "pt"),
       panel.spacing.y = grid::unit(12, "pt"),
       plot.margin = ggplot2::margin(6, 14, 6, 6)
     )
@@ -1556,16 +1580,37 @@
   styles,
   fmt,
   base_size,
-  context = "range"
+  context = "range",
+  rows = NULL
 ) {
   areas <- all(styles$role[styles$role != "comparator"] == "area")
-  entries <- data.frame(
-    key = if (areas) "This area" else "This group",
-    colour = islh_hex("blue", 45),
-    linetype = "solid",
-    linewidth = 1.25,
-    stringsAsFactors = FALSE
-  )
+  hsda_cols <- .islh_hsda_focus_colours()
+  if (!is.null(rows) && length(rows) >= 2L && all(rows %in% names(hsda_cols))) {
+    short_rows <- sub(" Island$", "", unname(suppressWarnings(
+      islh_area_name(rows, "short")
+    )))
+    entries <- data.frame(
+      key = short_rows,
+      colour = unname(hsda_cols[rows]),
+      linetype = rep("solid", length(rows)),
+      linewidth = rep(1.25, length(rows)),
+      stringsAsFactors = FALSE
+    )
+  } else {
+    one_col <- if (!is.null(rows) && length(rows) == 1L &&
+        rows %in% names(hsda_cols)) {
+      unname(hsda_cols[rows])
+    } else {
+      islh_hex("blue", 45)
+    }
+    entries <- data.frame(
+      key = if (areas) "This area" else "This group",
+      colour = one_col,
+      linetype = "solid",
+      linewidth = 1.25,
+      stringsAsFactors = FALSE
+    )
+  }
   for (level in parts$comparator_levels) {
     value <- parts$latest$.y[parts$latest$.group == level]
     if (length(value) == 0L) {
@@ -1631,6 +1676,11 @@
     ggplot2::scale_colour_manual(values = values("colour"), name = NULL) +
     ggplot2::scale_linetype_manual(values = values("linetype"), name = NULL) +
     ggplot2::scale_linewidth_manual(values = values("linewidth"), name = NULL) +
+    ggplot2::guides(
+      colour = ggplot2::guide_legend(nrow = 1),
+      linetype = ggplot2::guide_legend(nrow = 1),
+      linewidth = ggplot2::guide_legend(nrow = 1)
+    ) +
     ggplot2::coord_cartesian(xlim = c(10, 11), ylim = c(10, 11)) +
     ggplot2::theme_void(base_size = base_size, base_family = .islh_font()) +
     ggplot2::theme(
@@ -1639,13 +1689,13 @@
       legend.justification = c(0, 0.5),
       legend.direction = "horizontal",
       legend.text = ggplot2::element_text(
-        size = ggplot2::rel(0.92),
+        size = ggplot2::rel(0.84),
         colour = islh_hex("grey", 15)
       ),
-      legend.key.width = grid::unit(1.8, "lines"),
-      legend.key.spacing.x = grid::unit(base_size * 0.6, "pt"),
-      legend.margin = ggplot2::margin(0, 0, 4, 0),
-      plot.margin = ggplot2::margin(0, 0, 4, 0)
+      legend.key.width = grid::unit(1.2, "lines"),
+      legend.key.spacing.x = grid::unit(base_size * 0.45, "pt"),
+      legend.margin = ggplot2::margin(0, 0, 2, 0),
+      plot.margin = ggplot2::margin(0, 0, 2, 0)
     )
 }
 

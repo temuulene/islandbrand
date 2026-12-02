@@ -280,12 +280,17 @@ islh_trend_plot <- function(
     many <- length(subjects) > max_lines && is.null(facet_name)
     layout <- if (!many) "lines" else "dumbbell"
     if (many) {
+      alt <- if (all_lha) {
+        "Other {.arg layout} choices: {.val sparkbar}, {.val small_multiples},
+         {.val hsda_spotlight} or {.val hsda}."
+      } else {
+        "Other {.arg layout} choices: {.val sparkbar} or
+         {.val small_multiples}."
+      }
       .islh_inform(c(
         "i" = "{length(subjects)} lines are too many for one panel, so a
                connected dot plot ({.val dumbbell}) is drawn instead.",
-        " " = "Other {.arg layout} choices: {.val sparkbar},
-               {.val small_multiples}, {.val hsda_spotlight}, {.val hsda} or
-               {.val lines}."
+        " " = alt
       ))
     }
   }
@@ -498,10 +503,41 @@ islh_trend_plot <- function(
       floor = floor
     )
   }
-  offset <- (if (ci_mode == "end") 0.03 else 0.02) * x_span
-  ends$.label_x <- ends$.xpos + offset
+  ends$.ci_x <- ends$.xpos
+  if (ci_mode == "end") {
+    step <- 0.026 * x_span
+    for (p in unique(ends$.panel)) {
+      at <- which(ends$.panel == p)
+      ends$.ci_x[at] <- .islh_dodge_ci(
+        ends$.xpos[at],
+        ends$.y[at],
+        ends$.lower[at],
+        ends$.upper[at],
+        step = step,
+        x_tol = 0.01 * x_span,
+        y_pad = 0.012 * y_span
+      )
+    }
+    for (p in unique(ends$.panel)) {
+      at <- which(ends$.panel == p)
+      for (i in at) {
+        same <- at[abs(ends$.xpos[at] - ends$.xpos[i]) <= 0.01 * x_span]
+        ends$.label_x[i] <- max(ends$.ci_x[same]) + 0.028 * x_span
+      }
+    }
+  } else {
+    ends$.label_x <- ends$.xpos + 0.02 * x_span
+  }
   moved <- abs(ends$.label_y - ends$.y) > gap * 0.15
   leaders <- ends[moved, , drop = FALSE]
+  ci_dodged <- ends[
+    ci_mode == "end" &
+      !is.na(ends$.lower) &
+      !is.na(ends$.upper) &
+      abs(ends$.ci_x - ends$.xpos) > 1e-9,
+    ,
+    drop = FALSE
+  ]
 
   # Drawing ------------------------------------------------------------------
   colours <- stats::setNames(styles$colour, styles$level)
@@ -514,6 +550,7 @@ islh_trend_plot <- function(
   df$.group <- factor(df$.group, levels = draw_order)
   ends$.group <- factor(ends$.group, levels = draw_order)
   leaders$.group <- factor(leaders$.group, levels = draw_order)
+  ci_dodged$.group <- factor(ci_dodged$.group, levels = draw_order)
 
   plot <- ggplot2::ggplot(
     df,
@@ -537,20 +574,47 @@ islh_trend_plot <- function(
       linewidth = 1.05
     )
   if (ci_mode == "end") {
+    if (nrow(ci_dodged) > 0L) {
+      plot <- plot +
+        ggplot2::geom_segment(
+          data = ci_dodged,
+          ggplot2::aes(
+            x = .data$.xpos,
+            y = .data$.y,
+            xend = .data$.ci_x,
+            yend = .data$.y,
+            colour = .data$.group
+          ),
+          linewidth = 0.35,
+          alpha = 0.55
+        )
+    }
     plot <- plot +
       ggplot2::geom_errorbar(
         data = ends,
         ggplot2::aes(
-          x = .data$.xpos,
+          x = .data$.ci_x,
           ymin = .data$.lower,
           ymax = .data$.upper,
           colour = .data$.group
         ),
-        width = 0.018 * x_span,
+        width = 0.015 * x_span,
         linewidth = 0.55,
-        alpha = 0.75,
+        alpha = 0.85,
         na.rm = TRUE
       )
+    if (nrow(ci_dodged) > 0L) {
+      plot <- plot +
+        ggplot2::geom_point(
+          data = ci_dodged,
+          ggplot2::aes(
+            x = .data$.ci_x,
+            y = .data$.y,
+            colour = .data$.group
+          ),
+          size = 1.7
+        )
+    }
   }
   plot <- plot +
     ggplot2::geom_point(
@@ -561,7 +625,7 @@ islh_trend_plot <- function(
     ggplot2::geom_segment(
       data = leaders,
       ggplot2::aes(
-        x = .data$.xpos,
+        x = .data$.ci_x,
         y = .data$.y,
         xend = .data$.label_x,
         yend = .data$.label_y,
@@ -878,4 +942,49 @@ islh_trend_plot <- function(
     )
   }
   x
+}
+
+# Spread overlapping end-period confidence whiskers into adjacent x columns
+# using greedy interval packing so whiskers never sit on top of one another.
+.islh_dodge_ci <- function(xpos, y, lower, upper, step, x_tol, y_pad) {
+  out <- xpos
+  has <- which(!is.na(lower) & !is.na(upper))
+  if (length(has) <= 1L) {
+    return(out)
+  }
+  remaining <- has
+  while (length(remaining) > 0L) {
+    anchor <- xpos[remaining[1]]
+    cluster <- remaining[abs(xpos[remaining] - anchor) <= x_tol]
+    remaining <- setdiff(remaining, cluster)
+    if (length(cluster) <= 1L) {
+      next
+    }
+    cluster <- cluster[order(-y[cluster], na.last = TRUE)]
+    cols <- list()
+    for (idx in cluster) {
+      lo <- lower[idx] - y_pad
+      hi <- upper[idx] + y_pad
+      placed <- FALSE
+      for (c_i in seq_along(cols)) {
+        taken <- cols[[c_i]]
+        overlaps <- any(lo <= taken$hi & hi >= taken$lo)
+        if (!overlaps) {
+          cols[[c_i]] <- list(
+            lo = c(taken$lo, lo),
+            hi = c(taken$hi, hi)
+          )
+          out[idx] <- xpos[idx] + (c_i - 1L) * step
+          placed <- TRUE
+          break
+        }
+      }
+      if (!placed) {
+        c_i <- length(cols) + 1L
+        cols[[c_i]] <- list(lo = lo, hi = hi)
+        out[idx] <- xpos[idx] + (c_i - 1L) * step
+      }
+    }
+  }
+  out
 }
