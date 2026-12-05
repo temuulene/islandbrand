@@ -1,6 +1,6 @@
 Package: islandbrand
 Title: Island Health Branding for R Figures, Tables and Reports
-Version: 0.1.0
+Version: 0.1.0.9000
 Authors@R:
     person("Temuulen", "Enebish", , "temuulen@gmail.com", role = c("aut", "cre"))
 Description: Applies Island Health brand colours, typography and layout to

@@ -23,7 +23,8 @@ test_that("islh_example_trends() is complete and adds up", {
     trends,
     c(
       "area",
-      "level",
+      "area_code",
+      "area_level",
       "hsda",
       "period",
       "cases",
@@ -33,9 +34,16 @@ test_that("islh_example_trends() is complete and adds up", {
       "upper"
     )
   )
-  lha <- trends[trends$level == "LHA" & trends$period == 2024, ]
-  islh <- trends[trends$level == "Island Health" & trends$period == 2024, ]
+  lha <- trends[trends$area_level == "LHA" & trends$period == 2024, ]
+  hsda <- trends[trends$area_level == "HSDA" & trends$period == 2024, ]
+  islh <- trends[trends$area_level == "Island Health" & trends$period == 2024, ]
+  bc <- trends[
+    trends$area_level == "British Columbia" & trends$period == 2024,
+  ]
   expect_equal(sum(lha$cases), islh$cases)
+  expect_false(anyNA(lha$area_code))
+  expect_setequal(hsda$area_code, c("41", "42", "43"))
+  expect_true(is.na(islh$area_code) && is.na(bc$area_code))
   expect_true(all(trends$lower <= trends$value & trends$value <= trends$upper))
 })
 
@@ -101,7 +109,7 @@ test_that("many LHA lines default to hsda_spotlight and support all LHA layouts"
   local_font_off()
   trends <- islh_example_trends()
   lha <- trends[
-    trends$level %in% c("LHA", "Island Health", "British Columbia"),
+    trends$area_level %in% c("LHA", "Island Health", "British Columbia"),
   ]
 
   # Default ("auto") draws a 3-panel HSDA spotlight plot with a message.
@@ -134,7 +142,7 @@ test_that("many LHA lines default to hsda_spotlight and support all LHA layouts"
   expect_equal(max(built$layout$layout$COL), 5L)
   expect_equal(max(built$layout$layout$ROW), 3L)
 
-  latest <- lha[lha$period == 2024 & lha$level == "LHA", ]
+  latest <- lha[lha$period == 2024 & lha$area_level == "LHA", ]
   expected <- latest$area[order(-latest$value)]
   expect_equal(levels(built$layout$layout$.panel), expected)
   expect_match(sm$labels$caption, "Shaded band")
@@ -165,7 +173,7 @@ test_that("sparkbar and hsda row layouts render cleanly with patchwork", {
   local_font_off()
   trends <- islh_example_trends()
   lha <- trends[
-    trends$level %in% c("LHA", "Island Health", "British Columbia"),
+    trends$area_level %in% c("LHA", "Island Health", "British Columbia"),
   ]
 
   spark <- islh_trend_plot(
@@ -286,7 +294,7 @@ test_that("islh_trend_plot() handles period labels, percentages and CI modes", {
 
   # 5 lines with lower/upper default to end-year whiskers instead of ribbons.
   trends <- islh_example_trends()
-  hsda <- trends[trends$level != "LHA", ]
+  hsda <- trends[trends$area_level != "LHA", ]
   auto_ci <- islh_trend_plot(hsda, lower = lower, upper = upper)
   geoms <- vapply(auto_ci$layers, function(l) class(l$geom)[1], character(1))
   expect_true("GeomErrorbar" %in% geoms)
@@ -311,7 +319,7 @@ test_that("islh_trend_plot() refuses data it would draw wrongly", {
 test_that("islh_bar_compare() uses fixed HSDA/comparator colours and sorts bars", {
   local_font_off()
   trends <- islh_example_trends()
-  latest <- trends[trends$period == 2024 & trends$level != "LHA", ]
+  latest <- trends[trends$period == 2024 & trends$area_level != "LHA", ]
   plot <- islh_bar_compare(latest, lower = lower, upper = upper)
   bars <- ggplot2::layer_data(plot, 1)
   fills <- stats::setNames(bars$fill, levels(plot$data$.area)[bars$x])
@@ -475,7 +483,7 @@ test_that("qualitative and line palettes separate lightness for colour vision", 
 test_that("end-year confidence whiskers dodge apart when intervals overlap", {
   local_font_off()
   trends <- islh_example_trends()
-  hsda <- trends[trends$level != "LHA", ]
+  hsda <- trends[trends$area_level != "LHA", ]
   plot <- islh_trend_plot(hsda, lower = lower, upper = upper)
   eb_idx <- which(vapply(
     plot$layers,
@@ -492,7 +500,7 @@ test_that("end-year confidence whiskers dodge apart when intervals overlap", {
 test_that("auto-layout message only suggests layouts that work on the data", {
   local_font_off()
   trends <- islh_example_trends()
-  lha <- trends[trends$level != "HSDA", ]
+  lha <- trends[trends$area_level != "HSDA", ]
   msgs_lha <- character()
   withCallingHandlers(
     islh_trend_plot(lha),
@@ -529,7 +537,7 @@ test_that("auto-layout message only suggests layouts that work on the data", {
 test_that("dumbbell, sparkbar and spotlight value labels use knockout backgrounds", {
   local_font_off()
   trends <- islh_example_trends()
-  lha <- trends[trends$level != "HSDA", ]
+  lha <- trends[trends$area_level != "HSDA", ]
   db <- islh_trend_plot(lha, layout = "dumbbell")
   expect_true(any(vapply(
     db$layers,
@@ -569,7 +577,7 @@ test_that("age-sex spare categories use colour-vision-safe Fern 40 and Cedar 60"
 test_that("hsda_spotlight uses HSDA colours for both highest and lowest areas", {
   local_font_off()
   trends <- islh_example_trends()
-  lha <- trends[trends$level != "HSDA", ]
+  lha <- trends[trends$area_level != "HSDA", ]
   plot <- islh_trend_plot(lha, layout = "hsda_spotlight")
   # Layer 3 is the highlighted spotlight lines.
   spot_cols <- unique(ggplot2::layer_data(plot, 3)$colour)
@@ -580,7 +588,7 @@ test_that("hsda_spotlight uses HSDA colours for both highest and lowest areas", 
 test_that("layouts without confidence limits inform when lower/upper are passed", {
   local_font_off()
   trends <- islh_example_trends()
-  lha <- trends[trends$level != "HSDA", ]
+  lha <- trends[trends$area_level != "HSDA", ]
   expect_message(
     islh_trend_plot(lha, lower = lower, upper = upper, layout = "hsda_spotlight"),
     "sparkbar"
@@ -603,7 +611,7 @@ test_that("layouts without confidence limits inform when lower/upper are passed"
 test_that("hsda_spotlight warns when a highlight name does not match", {
   local_font_off()
   trends <- islh_example_trends()
-  lha <- trends[trends$level != "HSDA", ]
+  lha <- trends[trends$area_level != "HSDA", ]
   expect_warning(
     islh_trend_plot(
       lha,
@@ -618,7 +626,7 @@ test_that("hsda row key shows each HSDA colour rather than a single blue line", 
   local_font_off()
   skip_if_not_installed("patchwork")
   trends <- islh_example_trends()
-  lha <- trends[trends$level != "HSDA", ]
+  lha <- trends[trends$area_level != "HSDA", ]
   plot <- islh_trend_plot(lha, layout = "hsda")
   key_plot <- plot[[1]]
   # Patchwork wraps the key ggplot inside wrap_elements().

@@ -11,19 +11,22 @@
 #' Island Health rows are the sums of their local health areas, as
 #' `islandepi::islh_add_totals()` would build them.
 #'
-#' @return A data frame with 190 rows and columns `area`, `level` (`"LHA"`,
-#'   `"HSDA"`, `"Island Health"` or `"British Columbia"`), `hsda`, `period`
-#'   (the year), `cases`, `population`, `value` (the crude rate per 100,000),
-#'   and `lower` and `upper` (exact 95% Poisson limits).
+#' @return A data frame with 190 rows and columns `area`, `area_code` (the
+#'   LHA or HSDA code, or `NA` for Island Health and BC), `area_level`
+#'   (`"LHA"`, `"HSDA"`, `"Island Health"` or `"British Columbia"`), `hsda`,
+#'   `period` (the year), `cases`, `population`, `value` (the crude rate per
+#'   100,000), and `lower` and `upper` (exact 95% Poisson limits).
 #'
 #' @examples
 #' trends <- islh_example_trends()
 #' head(trends)
-#' table(trends$level)
+#' table(trends$area_level)
 #'
 #' @export
 islh_example_trends <- function() {
   lha <- islh_areas("lha")
+  hsda <- islh_areas("hsda")
+  hsda_codes <- stats::setNames(hsda$code, hsda$name)
   years <- 2015:2024
   n_lha <- nrow(lha)
 
@@ -58,7 +61,8 @@ islh_example_trends <- function() {
   pop <- round(population[rows$i] * (1 + 0.012 * t))
   lha_rows <- data.frame(
     area = lha$name[rows$i],
-    level = "LHA",
+    area_code = lha$code[rows$i],
+    area_level = "LHA",
     hsda = lha$hsda[rows$i],
     period = rows$year,
     cases = round(rate * pop / 1e5),
@@ -66,7 +70,7 @@ islh_example_trends <- function() {
     stringsAsFactors = FALSE
   )
 
-  total <- function(data, by, area, level, hsda) {
+  total <- function(data, by, area, area_code, area_level, hsda) {
     keys <- unique(data[by])
     out <- lapply(seq_len(nrow(keys)), function(k) {
       match_rows <- Reduce(
@@ -74,9 +78,11 @@ islh_example_trends <- function() {
         lapply(by, function(col) data[[col]] == keys[[col]][k])
       )
       part <- data[match_rows, , drop = FALSE]
+      name <- if (is.null(area)) part$hsda[1] else area
       data.frame(
-        area = if (is.null(area)) part$hsda[1] else area,
-        level = level,
+        area = name,
+        area_code = if (is.null(area_code)) unname(hsda_codes[name]) else area_code,
+        area_level = area_level,
         hsda = if (is.null(hsda)) part$hsda[1] else hsda,
         period = part$period[1],
         cases = sum(part$cases),
@@ -86,8 +92,22 @@ islh_example_trends <- function() {
     })
     do.call(rbind, out)
   }
-  hsda_rows <- total(lha_rows, c("hsda", "period"), NULL, "HSDA", NULL)
-  islh_rows <- total(lha_rows, "period", "Island Health", "Island Health", NA)
+  hsda_rows <- total(
+    lha_rows,
+    c("hsda", "period"),
+    NULL,
+    NULL,
+    "HSDA",
+    NULL
+  )
+  islh_rows <- total(
+    lha_rows,
+    "period",
+    "Island Health",
+    NA_character_,
+    "Island Health",
+    NA_character_
+  )
 
   bc_pop <- round(5.0e6 * (1 + 0.014 * (years - min(years))))
   bc_rate <- 380 *
@@ -95,7 +115,8 @@ islh_example_trends <- function() {
     ifelse(years %in% c(2020, 2021), 0.9, 1)
   bc_rows <- data.frame(
     area = "British Columbia",
-    level = "British Columbia",
+    area_code = NA_character_,
+    area_level = "British Columbia",
     hsda = NA_character_,
     period = years,
     cases = round(bc_rate * bc_pop / 1e5),

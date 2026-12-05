@@ -316,3 +316,46 @@
   }
   as.data.frame(data)
 }
+
+# Warns when a figure (or a facet of it) mixes local health areas and HSDAs
+# among its non-comparator groups, as happens when an unfiltered table from
+# islandepi::islh_add_totals() is plotted directly.
+.islh_warn_mixed_area_levels <- function(
+  groups,
+  styles,
+  facets = NULL
+) {
+  subjects <- styles[styles$role != "comparator", , drop = FALSE]
+  if (nrow(subjects) < 2L) {
+    return(invisible(FALSE))
+  }
+  lha_names <- islh_areas("lha")$name
+  hsda_names <- islh_areas("hsda")$name
+  is_lha <- stats::setNames(subjects$official %in% lha_names, subjects$level)
+  is_hsda <- stats::setNames(subjects$official %in% hsda_names, subjects$level)
+
+  groups <- as.character(groups)
+  keep <- groups %in% subjects$level
+  if (!any(keep)) {
+    return(invisible(FALSE))
+  }
+  if (is.null(facets)) {
+    mixed <- any(is_lha[groups[keep]]) && any(is_hsda[groups[keep]])
+  } else {
+    split_groups <- split(groups[keep], as.character(facets[keep]))
+    mixed <- any(vapply(
+      split_groups,
+      function(g) any(is_lha[g]) && any(is_hsda[g]),
+      logical(1)
+    ))
+  }
+  if (mixed) {
+    .islh_warn(c(
+      "{.arg data} mixes local health areas and HSDAs in the same figure.",
+      i = "Filter on {.field area_level} to one level plus the comparators
+           first, such as {.code area_level != \"LHA\"} for HSDAs or
+           {.code area_level != \"HSDA\"} for local health areas."
+    ))
+  }
+  invisible(mixed)
+}

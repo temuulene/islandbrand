@@ -103,7 +103,7 @@ rows to a table of local health areas.
 \dontshow{.islh_example_font <- get0("font", getFromNamespace(".islh_state", "islandbrand"), inherits = FALSE)
 assign("font", "", envir = getFromNamespace(".islh_state", "islandbrand"))}
 trends <- islh_example_trends()
-latest <- trends[trends$period == 2024 & trends$level != "LHA", ]
+latest <- trends[trends$period == 2024 & trends$area_level != "LHA", ]
 
 islh_bar_compare(
   latest,

@@ -39,7 +39,7 @@
     Code
       islh_help()
     Output
-      Island Health theme 0.1.0
+      Island Health theme 0.1.0.9000
       
       SETUP  once per document or session
         islh_setup()                  apply the theme; detects HTML or Word

@@ -141,14 +141,14 @@
 #'
 #' # The three HSDAs, with end-year confidence whiskers.
 #' islh_trend_plot(
-#'   trends[trends$level != "LHA", ],
+#'   trends[trends$area_level != "LHA", ],
 #'   lower = lower,
 #'   upper = upper
 #' )
 #'
 #' # All 14 local health areas: HSDA spotlight (default), or choose another
 #' # layout such as "dumbbell", "small_multiples" or "sparkbar".
-#' lha <- trends[trends$level != "HSDA", ]
+#' lha <- trends[trends$area_level != "HSDA", ]
 #' islh_trend_plot(
 #'   lha,
 #'   title = "Rates rose in every local health area",
@@ -272,6 +272,11 @@ islh_trend_plot <- function(
   }
   df$.group <- as.character(df$.group)
   styles <- .islh_group_styles(group_levels, comparators)
+  .islh_warn_mixed_area_levels(
+    df$.group,
+    styles,
+    facets = if (is.null(facet_name)) NULL else df$.facet
+  )
 
   subjects <- styles$level[styles$role != "comparator"]
   lha_names <- islh_areas("lha")$name

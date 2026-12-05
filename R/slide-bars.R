@@ -46,7 +46,7 @@
 #' \dontshow{.islh_example_font <- get0("font", getFromNamespace(".islh_state", "islandbrand"), inherits = FALSE)
 #' assign("font", "", envir = getFromNamespace(".islh_state", "islandbrand"))}
 #' trends <- islh_example_trends()
-#' latest <- trends[trends$period == 2024 & trends$level != "LHA", ]
+#' latest <- trends[trends$period == 2024 & trends$area_level != "LHA", ]
 #'
 #' islh_bar_compare(
 #'   latest,
@@ -134,6 +134,11 @@ islh_bar_compare <- function(
   df$.area <- factor(df$.area, levels = if (horizontal) rev(levels) else levels)
 
   styles <- .islh_group_styles(levels, comparators)
+  .islh_warn_mixed_area_levels(
+    df$.area,
+    styles,
+    facets = if (is.null(facet_name)) NULL else df$.facet
+  )
   # Comparators keep their fixed colours (Island Health Blue 20, BC Grey 45).
   # Recognized Island Health areas keep their HSDA colours when area_colours is
   # TRUE so bar charts match trend charts across the deck; non-area bars stay
