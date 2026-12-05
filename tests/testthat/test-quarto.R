@@ -79,5 +79,7 @@ test_that("the extension version tracks the package version", {
       package = "islandbrand"
     )
   )
-  expect_equal(as.character(ext$version), as.character(islh_version()))
+  # Quarto requires SemVer (for example 0.1.0-9000 for an R 0.1.0.9000 dev
+  # version); package_version() treats both forms as equal.
+  expect_equal(package_version(as.character(ext$version)), islh_version())
 })
