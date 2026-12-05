@@ -24,7 +24,7 @@ layer_of <- function(plot, geom) {
 
 hsda_with <- function(bc_name = "British Columbia") {
   trends <- islh_example_trends()
-  data <- trends[trends$level %in% c("HSDA", "British Columbia"), ]
+  data <- trends[trends$area_level %in% c("HSDA", "British Columbia"), ]
   data$area[data$area == "British Columbia"] <- bc_name
   data
 }
@@ -68,7 +68,7 @@ test_that("a comparator the package does not know is still a comparator", {
 test_that("comparators are drawn under the areas, whatever their names", {
   local_font_off()
   trends <- islh_example_trends()
-  plot <- islh_trend_plot(trends[trends$level != "LHA", ])
+  plot <- islh_trend_plot(trends[trends$area_level != "LHA", ])
   lines <- ggplot2::layer_data(plot, layer_of(plot, "GeomLine"))
   first_two <- unique(lines$colour[lines$group %in% 1:2])
   expect_setequal(first_two, c(islh_hex("blue", 20), islh_hex("grey", 45)))
@@ -157,7 +157,7 @@ test_that("age and sex bars keep count breaks whole and slots even", {
 
 test_that("every figure refuses a value column with nothing in it", {
   trends <- islh_example_trends()
-  empty <- trends[trends$level == "HSDA", ]
+  empty <- trends[trends$area_level == "HSDA", ]
   empty$value <- NA_real_
   expect_error(islh_trend_plot(empty), "no values")
   expect_error(islh_bar_compare(empty), "no values")
@@ -167,7 +167,7 @@ test_that("every figure refuses a value column with nothing in it", {
 
 test_that("confidence limits are checked like the values", {
   trends <- islh_example_trends()
-  data <- trends[trends$level == "HSDA" & trends$period == 2024, ]
+  data <- trends[trends$area_level == "HSDA" & trends$period == 2024, ]
   data$value <- data$value / 1000
   data$lower <- data$lower / 1000
   expect_error(
@@ -243,7 +243,7 @@ test_that("many areas from one HSDA default to a single-panel spotlight and flat
   local_font_off()
   trends <- islh_example_trends()
   central <- trends[
-    trends$hsda %in% "Central Vancouver Island" & trends$level == "LHA",
+    trends$hsda %in% "Central Vancouver Island" & trends$area_level == "LHA",
   ]
   expect_message(plot <- islh_trend_plot(central), "hsda_spotlight")
   expect_false(inherits(plot, "patchwork"))
@@ -282,7 +282,7 @@ test_that("saving a figure too narrow for its layout warns", {
   local_font_off()
   trends <- islh_example_trends()
   plot <- suppressMessages(islh_trend_plot(
-    trends[trends$level == "LHA", ],
+    trends[trends$area_level == "LHA", ],
     layout = "small_multiples"
   ))
   path <- withr::local_tempfile(fileext = ".png")
@@ -305,7 +305,7 @@ test_that("the HSDA layout joins subtitle and axis title without '..'", {
   local_font_off()
   trends <- islh_example_trends()
   plot <- suppressMessages(islh_trend_plot(
-    trends[trends$level == "LHA", ],
+    trends[trends$area_level == "LHA", ],
     layout = "hsda",
     subtitle = "Simulated data.",
     y_title = "Rate per 100,000"
@@ -396,7 +396,7 @@ test_that("the width warning names a preset at the same text size", {
   local_font_off()
   trends <- islh_example_trends()
   plot <- suppressMessages(islh_trend_plot(
-    trends[trends$level == "LHA", ],
+    trends[trends$area_level == "LHA", ],
     layout = "small_multiples"
   ))
   path <- withr::local_tempfile(fileext = ".png")
@@ -434,4 +434,59 @@ test_that("islh_stat_callout() width avoids premature wrap and keeps ordered slo
   expect_gt(slots$label_y, slots$num_y)
   expect_gt(slots$num_y, slots$unit_y)
   expect_gt(slots$unit_y, slots$note_y)
+})
+
+test_that("slide figures warn when mixing LHAs and HSDAs in one panel", {
+  local_font_off()
+  trends <- islh_example_trends()
+  expect_warning(
+    suppressMessages(islh_trend_plot(trends)),
+    "mixes local health areas and HSDAs"
+  )
+  latest <- trends[trends$period == 2024, ]
+  expect_warning(
+    islh_bar_compare(latest),
+    "mixes local health areas and HSDAs"
+  )
+
+  # No warning when separated by facet or when the HSDA is a comparator.
+  split_levels <- latest[latest$area_level %in% c("LHA", "HSDA"), ]
+  expect_no_warning(islh_bar_compare(split_levels, facet = area_level))
+
+  south <- trends[
+    trends$hsda %in% "South Vancouver Island" &
+      trends$area_level %in% c("LHA", "HSDA"),
+  ]
+  expect_no_warning(islh_trend_plot(
+    south,
+    comparators = "South Vancouver Island"
+  ))
+})
+
+test_that("islh_stat_callout() writes tiny non-zero differences as Less than 0.1", {
+  local_font_off()
+  note_of <- function(plot) {
+    labels <- unlist(lapply(plot$layers, function(layer) {
+      layer$aes_params$label
+    }))
+    unname(labels[grepl("than|Similar", labels)])
+  }
+  rate_tile <- islh_stat_callout(
+    100.04,
+    reference = 100,
+    direction = "higher",
+    reference_label = "British Columbia",
+    width = 8
+  )
+  expect_equal(note_of(rate_tile), "Less than 0.1% higher than BC (100.0)")
+
+  pct_tile <- islh_stat_callout(
+    0.5004,
+    reference = 0.5,
+    direction = "higher",
+    reference_label = "British Columbia",
+    format = "percent",
+    width = 8
+  )
+  expect_equal(note_of(pct_tile), "Less than 0.1 points higher than BC (50%)")
 })

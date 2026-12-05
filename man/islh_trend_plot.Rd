@@ -197,14 +197,14 @@ islh_trend_plot(
 
 # The three HSDAs, with end-year confidence whiskers.
 islh_trend_plot(
-  trends[trends$level != "LHA", ],
+  trends[trends$area_level != "LHA", ],
   lower = lower,
   upper = upper
 )
 
 # All 14 local health areas: HSDA spotlight (default), or choose another
 # layout such as "dumbbell", "small_multiples" or "sparkbar".
-lha <- trends[trends$level != "HSDA", ]
+lha <- trends[trends$area_level != "HSDA", ]
 islh_trend_plot(
   lha,
   title = "Rates rose in every local health area",

@@ -15,12 +15,14 @@ update. Each takes one long table with `area`, `period`, `value`, `lower` and
   connected dot plot (`layout = "dumbbell"`) for other groups, and lets
   callers choose `"hsda_spotlight"`, `"dumbbell"`, `"sparkbar"`,
   `"small_multiples"` (with a light min-max range band and two-line panel
-  headers), `"hsda"` or `"lines"`.
+  headers), `"hsda"` or `"lines"`. Mixing local health areas and HSDAs in the
+  same figure warns to filter on `area_level` first.
 * `islh_bar_compare()` draws sorted bars by area with Island Health and BC in
   their fixed comparator colours, recognized Island Health areas in their
   fixed HSDA colours (`area_colours = TRUE`, matching `islh_trend_plot()`),
   short area names (`area_names = "short"`), and each value written at the
-  end of its bar.
+  end of its bar. Mixing local health areas and HSDAs warns to filter on
+  `area_level` first.
 * `islh_age_sex_bars()`, `islh_season_plot()` and `islh_share_bars()` draw
   bars by age group and sex (female in Thistle 55, male in Blue 35), one
   line per season with the current season darkest, and 100% stacked shares.
@@ -31,7 +33,8 @@ update. Each takes one long table with `area`, `period`, `value`, `lower` and
   direction arrow, from `islandepi::islh_compare_reference()` or from
   numbers. Missing fields in the row count as absent, `type = "count"` is
   read, vertical spacing scales proportionally to text size and wrapped
-  lines, and optional `width` matches note wrapping to wider tiles.
+  lines, optional `width` matches note wrapping to wider tiles, and tiny
+  non-zero differences below 0.1% or 0.1 points read `"Less than 0.1"`.
 * `islh_label_rate()` and `islh_label_pct()` round every number the same
   way: rates to one decimal place, percentages to whole numbers or one
   decimal place below 10%, with halves rounded away from zero as Excel does.
@@ -46,7 +49,10 @@ update. Each takes one long table with `area`, `period`, `value`, `lower` and
   the width their layout needs, and saving one much narrower warns, naming a
   width that fits.
 * `islh_example_trends()` returns simulated rates for every area, to
-  practise with.
+  practise with. Its level column is now named `area_level` (replacing
+  `level`) and an `area_code` column has been added to match
+  `islandepi::islh_add_totals()`; update existing scripts that filter on
+  `trends$level` to use `trends$area_level`.
 
 ## Areas, palettes and comparators
 

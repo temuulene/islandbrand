@@ -204,8 +204,13 @@ islh_stat_callout <- function(
       paste0("Similar to ", who, " (", ref_text, ")")
     } else if (format == "percent") {
       points <- abs(value - reference) * 100 / per
+      magnitude <- if (points > 0 && .islh_round_half_up(points, 1) == 0) {
+        "Less than 0.1"
+      } else {
+        sub("%$", "", islh_label_pct(points, scale = 1))
+      }
       paste0(
-        sub("%$", "", islh_label_pct(points, scale = 1)),
+        magnitude,
         " points ",
         direction,
         " than ",
@@ -216,8 +221,11 @@ islh_stat_callout <- function(
       )
     } else if (reference > 0) {
       ratio <- value / reference
+      pct_diff <- abs(ratio - 1) * 100
       change <- if (direction == "higher" && ratio >= 2) {
         paste0(islh_label_rate(ratio), " times")
+      } else if (pct_diff > 0 && .islh_round_half_up(pct_diff, 1) == 0) {
+        paste("Less than 0.1%", direction, "than")
       } else {
         paste(islh_label_pct(abs(ratio - 1)), direction, "than")
       }

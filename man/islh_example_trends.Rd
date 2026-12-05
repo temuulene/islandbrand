@@ -7,10 +7,11 @@
 islh_example_trends()
 }
 \value{
-A data frame with 190 rows and columns \code{area}, \code{level} (\code{"LHA"},
-\code{"HSDA"}, \code{"Island Health"} or \code{"British Columbia"}), \code{hsda}, \code{period}
-(the year), \code{cases}, \code{population}, \code{value} (the crude rate per 100,000),
-and \code{lower} and \code{upper} (exact 95\% Poisson limits).
+A data frame with 190 rows and columns \code{area}, \code{area_code} (the
+LHA or HSDA code, or \code{NA} for Island Health and BC), \code{area_level}
+(\code{"LHA"}, \code{"HSDA"}, \code{"Island Health"} or \code{"British Columbia"}), \code{hsda},
+\code{period} (the year), \code{cases}, \code{population}, \code{value} (the crude rate per
+100,000), and \code{lower} and \code{upper} (exact 95\% Poisson limits).
 }
 \description{
 A long table in the shape the slide figures expect: one row per area and
@@ -28,6 +29,6 @@ Island Health rows are the sums of their local health areas, as
 \examples{
 trends <- islh_example_trends()
 head(trends)
-table(trends$level)
+table(trends$area_level)
 
 }

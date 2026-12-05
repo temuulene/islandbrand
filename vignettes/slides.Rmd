@@ -67,20 +67,23 @@ rates:
 library(dplyr)
 library(islandepi)
 
-lha_counts |>
+table <- lha_counts |>
   islh_add_totals(
     area = lha,
     values = c(cases, population),
     by = year,
     bc = bc_counts
   ) |>
+  rename(area = lha, period = year) |>
   mutate(
     islh_crude_rate(cases, population) |> select(value = rate, lower, upper)
   )
 ```
 
-With that shape, anyone on the team can make their own figures without
-rebuilding them from raw data.
+Filter on `area_level` to one level plus the comparators before plotting
+(`area_level != "LHA"` for HSDAs, or `area_level != "HSDA"` for local health
+areas). With that shape, anyone on the team can make their own figures
+without rebuilding them from raw data.
 
 ## Fixed colours for every area
 
@@ -119,7 +122,7 @@ is Thistle:
 
 ```{r trend-hsda, fig.alt="Five lines from 2015 to 2024 with 2024 confidence whiskers: Central Island in fern, North Island in thistle, Island Health in dark blue, South Island in blue and a dashed grey BC line. Central ends highest at 580.5 and BC lowest at 448.4."}
 islh_trend_plot(
-  trends[trends$level != "LHA", ],
+  trends[trends$area_level != "LHA", ],
   lower = lower,
   upper = upper,
   title = "Central Island has the highest rate"
@@ -136,7 +139,7 @@ every local health area in light grey, Island Health and BC as usual, and
 the highest and lowest areas in each HSDA highlighted and labelled.
 
 ```{r trend-lha, fig.width=11, fig.height=4.8, fig.alt="HSDA spotlight of 2015 to 2024 rates per 100,000 in three panels. In 2024 the highest and lowest areas were Greater Victoria (502.8) and Saanich Peninsula (384.8) in South Island, Alberni/Clayoquot (761.9) and Oceanside (501.6) in Central Island, and Vancouver Island West (773.6) and Comox Valley (452.3) in North Island. Island Health was 534.4 and BC 448.4."}
-lha <- trends[trends$level %in% c("LHA", "Island Health", "British Columbia"), ]
+lha <- trends[trends$area_level %in% c("LHA", "Island Health", "British Columbia"), ]
 islh_trend_plot(
   lha,
   title = "Wide gaps between the highest and lowest areas in every HSDA",
@@ -192,7 +195,7 @@ to mute all non-comparator bars to light blue instead.
 
 ```{r bars, fig.alt="Horizontal bars for 2024, sorted from highest to lowest: Central Island 580.5 in fern, North Island 550.6 in thistle, Island Health 534.4 in dark blue, South Island 456.4 in blue, and BC 448.4 in grey."}
 islh_bar_compare(
-  trends[trends$period == 2024 & trends$level != "LHA", ],
+  trends[trends$period == 2024 & trends$area_level != "LHA", ],
   lower = lower,
   upper = upper,
   title = "Central and North Island lead in 2024"
@@ -328,7 +331,7 @@ for `"phs_callout"`), so tick labels print at about 21 points:
 | `"phs_callout"` | 4 × 2.5 | A number tile |
 
 ```{r save, eval=FALSE}
-plot <- islh_trend_plot(trends[trends$level != "LHA", ])
+plot <- islh_trend_plot(trends[trends$area_level != "LHA", ])
 islh_save_plot("figures/trend-hsda.png", plot, preset = "phs_wide")
 ```
 
