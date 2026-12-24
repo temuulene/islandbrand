@@ -84,7 +84,22 @@
 theme_islh <- function(base_size = 13, grid = c("y", "x", "both", "none")) {
   grid <- match.arg(grid)
   base_size <- .islh_check_size(base_size)
+  .islh_register_screen_font(.islh_font())
 
+  # Building a complete theme is the slowest part of most figures, and a
+  # figure with several panels asks for the same one several times. The theme
+  # depends only on these three values, so keep each one built this session.
+  key <- paste(format(base_size, digits = 15), grid, .islh_font(), sep = "|")
+  if (is.null(.islh_state$themes)) {
+    .islh_state$themes <- list()
+  }
+  if (is.null(.islh_state$themes[[key]])) {
+    .islh_state$themes[[key]] <- .islh_build_theme(base_size, grid)
+  }
+  .islh_state$themes[[key]]
+}
+
+.islh_build_theme <- function(base_size, grid) {
   base <- ggplot2::theme_minimal(
     base_size = base_size,
     base_family = .islh_font()

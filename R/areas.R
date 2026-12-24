@@ -533,6 +533,12 @@ islh_area_name <- function(x, style = c("official", "short")) {
            {.code islh_areas(\"lha\")} for the names."
     ))
   }
+  .islh_write_area_names(x, official, style)
+}
+
+# Each name written as its official or short form, or as it is when `official`
+# is missing.
+.islh_write_area_names <- function(x, official, style) {
   # Indexing rather than ifelse() keeps a zero-length result character.
   out <- x
   hit <- !is.na(official)

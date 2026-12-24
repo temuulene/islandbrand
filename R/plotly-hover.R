@@ -122,7 +122,17 @@
     if (reference) {
       value <- round(value, 2)
     }
-    vapply(value, format, "", trim = TRUE, scientific = FALSE, big.mark = ",")
+    # Counts repeat, so format each distinct value once.
+    distinct <- unique(value)
+    text <- vapply(
+      distinct,
+      format,
+      "",
+      trim = TRUE,
+      scientific = FALSE,
+      big.mark = ","
+    )
+    text[match(value, distinct)]
   } else {
     as.character(value)
   }

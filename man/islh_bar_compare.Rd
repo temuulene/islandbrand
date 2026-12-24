@@ -72,8 +72,9 @@ its bar. Island Health and British Columbia keep their fixed colours, Blue
 fixed HSDA colours by default (South in Blue 45, Central in Fern 45, North
 in Thistle 50), matching \code{\link[=islh_trend_plot]{islh_trend_plot()}} across every slide. Set
 \code{area_colours = FALSE} to draw every non-comparator bar in light Blue 80
-instead. For non-area groups (such as counts by year or leading causes),
-bars take Blue 45 when no comparator is present, or Blue 80 alongside a
+instead. When only some names match an Island Health area, as with regional
+districts, none of them takes an HSDA colour. For non-area groups (such as
+counts by year or leading causes), bars take Blue 45 when no comparator is present, or Blue 80 alongside a
 comparator.
 }
 \details{

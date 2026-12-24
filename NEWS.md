@@ -1,4 +1,53 @@
-# islandbrand (development version)
+# islandbrand 0.2.0
+
+This release adds figures for slide decks, new guides and faster figures. Use
+it with islandepi 0.2.0.
+
+## Before you update
+
+* Two- and three-category charts now use Thistle and Fern after Blue, and
+  Central Vancouver Island is Fern. Redraw older figures that will sit beside
+  new ones.
+* `islh_example_trends()` names its level column `area_level`, not `level`.
+* R 4.2 and `ggplot2` 3.5.2 are the new minimum versions.
+
+## Fixes to the slide figures
+
+* `islh_trend_plot()` labels evenly spaced years. A series from 2021 to 2026
+  skipped 2023; now up to seven years are all labelled, and longer series step
+  evenly from the first year, with a shorter last gap only where the years do
+  not divide evenly. Narrow panels drop labels rather than overlapping them.
+* The dumbbell layout marks Island Health with a dark blue diamond. When it was
+  drawn as a row, it took the same blue as South Vancouver Island, and British
+  Columbia did too. Both now keep their fixed colours in every layout, and in
+  `islh_bar_compare()`, when they are not comparators.
+* HSDA colours are used only when every group is an Island Health area.
+  Regional districts such as Comox Valley share a name with a local health
+  area, so a figure of regional districts coloured a few of them by HSDA and
+  rewrote their names. A message now says when only some names match.
+* A value between two missing ones, such as the one year that was not
+  suppressed, is drawn as a dot. It was left out of trend lines with no
+  warning. Lines in the sparkbar layout now break at a missing value, as in the
+  other layouts, and missing values no longer give "Removed rows" warnings.
+* When an area's last period is missing, the dumbbell, sparkbar and small
+  multiples layouts write the period beside its older value, as in
+  `"456.1 (2023)"`. It read as a value for the last period. Comparator notes do
+  the same, and the dumbbell legend names the periods the areas cover rather
+  than those of a comparator with a longer series.
+* A percentage-point change that rounds to zero reads `"0.0 pp"`, not
+  `"+0.0 pp"`.
+* `islh_epi_curve()` labels a curve longer than three years by year. Quarterly
+  labels ran into each other.
+* `islh_plotly()` keeps the values written on the dumbbell and spotlight
+  figures, puts end labels beside their points rather than over them, and
+  refuses a combined plot, of which it silently kept only the last panel.
+
+## Speed
+
+* `theme_islh()` builds each theme once per session, so figures are quicker to
+  create, most of all those with several panels.
+* `islh_label_rate()` and `islh_label_pct()` are several times faster on long
+  columns, and `islh_plotly()` on long epidemic curves.
 
 ## Slide figures
 
@@ -123,6 +172,15 @@ update. Each takes one long table with `area`, `period`, `value`, `lower` and
   they are.
 * The minimum supported R version is now 4.2, matching `ggplot2`'s current
   dependency chain (`S7` requires R 4.2 or newer).
+
+## Guides
+
+* The new guide "Customizing outputs" (`vignette("customizing")`) shows how to
+  change a figure with ggplot2 and keep it on brand. It works through axis
+  years, a target band, stacked bars of counts with totals, and a map with
+  seven ordered classes.
+* The slide figure guide says to insert saved figures into PowerPoint rather
+  than paste them, because a pasted picture can change size.
 
 # islandbrand 0.1.0
 
