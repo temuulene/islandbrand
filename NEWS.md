@@ -1,4 +1,15 @@
-# islandbrand (development version)
+# islandbrand 0.2.0
+
+This release adds figures for slide decks, new guides and faster figures. Use
+it with islandepi 0.2.0.
+
+## Before you update
+
+* Two- and three-category charts now use Thistle and Fern after Blue, and
+  Central Vancouver Island is Fern. Redraw older figures that will sit beside
+  new ones.
+* `islh_example_trends()` names its level column `area_level`, not `level`.
+* R 4.2 and `ggplot2` 3.5.2 are the new minimum versions.
 
 ## Fixes to the slide figures
 
