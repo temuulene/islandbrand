@@ -299,7 +299,8 @@ test_that("capturing the session does not load the table packages", {
   skip_on_cran()
   skip_if_not_installed("pkgload")
   root <- normalizePath(testthat::test_path("..", ".."), winslash = "/")
-  if (!file.exists(file.path(root, "DESCRIPTION"))) {
+  # An installed copy, as covr tests, has a DESCRIPTION but no R sources.
+  if (!file.exists(file.path(root, "R", "reset.R"))) {
     skip("needs the package source")
   }
   script <- paste(

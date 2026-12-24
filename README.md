@@ -1,5 +1,10 @@
 # islandbrand <a href="https://temuulene.github.io/islandbrand/"><img src="man/figures/logo.png" align="right" height="139" alt="islandbrand website" /></a>
 
+<!-- badges: start -->
+[![R-CMD-check](https://github.com/temuulene/islandbrand/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/temuulene/islandbrand/actions/workflows/R-CMD-check.yaml)
+[![Test coverage](https://codecov.io/gh/temuulene/islandbrand/graph/badge.svg)](https://app.codecov.io/gh/temuulene/islandbrand)
+<!-- badges: end -->
+
 Island Health branding for R figures, tables and Quarto reports.
 
 `islandbrand` applies the Island Health brand colour system, BC Sans typography
