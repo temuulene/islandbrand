@@ -336,7 +336,10 @@ islh_save_plot("figures/trend-hsda.png", plot, preset = "phs_wide")
 ```
 
 Each PNG records its size, so PowerPoint inserts it at the size it was made.
-Insert it and leave it at 100%.
+Insert it and leave it at 100%. Use **Insert**, then **Pictures**, rather than
+copy and paste: a pasted picture can come in at a different size on some
+computers. To change a figure before you save it, see
+[Customizing outputs](customizing.html).
 
 Small multiples of 14 LHAs need the width of `"phs_wide"`.
 `islh_save_plot()` warns when a figure is saved too narrow for its layout,
