@@ -19,6 +19,8 @@ navbar:
           href: articles/surveillance.html
         - text: Figures for the PHS update deck
           href: articles/slides.html
+        - text: Customizing outputs
+          href: articles/customizing.html
         - text: Writing reports
           href: articles/reports.html
         - text: Interactive HTML reports
@@ -33,6 +35,7 @@ articles:
     contents:
       - surveillance
       - slides
+      - customizing
   - title: Reports
     contents:
       - reports

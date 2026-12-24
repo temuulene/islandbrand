@@ -124,6 +124,15 @@ update. Each takes one long table with `area`, `period`, `value`, `lower` and
 * The minimum supported R version is now 4.2, matching `ggplot2`'s current
   dependency chain (`S7` requires R 4.2 or newer).
 
+## Guides
+
+* The new guide "Customizing outputs" (`vignette("customizing")`) shows how to
+  change a figure with ggplot2 and keep it on brand. It works through axis
+  years, a target band, stacked bars of counts with totals, and a map with
+  seven ordered classes.
+* The slide figure guide says to insert saved figures into PowerPoint rather
+  than paste them, because a pasted picture can change size.
+
 # islandbrand 0.1.0
 
 First public release. It includes:
