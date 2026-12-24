@@ -37,7 +37,8 @@
 #'   period or months of different lengths, so set `bar_width` for irregular
 #'   periods.
 #' @param date_breaks,date_labels Values passed to `ggplot2::scale_x_date()`.
-#'   Useful defaults are selected when omitted.
+#'   Useful defaults are selected when omitted: a curve longer than three years
+#'   is labelled by year.
 #' @param max_cases Maximum number of rectangles allowed with
 #'   `style = "cases"`.
 #' @param title,subtitle,caption,x,y Plot labels.
@@ -402,19 +403,27 @@ islh_epi_curve <- function(
       )
   }
 
+  by_year <- FALSE
   if (is.null(date_breaks)) {
     span <- as.numeric(diff(date_range))
     date_breaks <- if (span <= 45) {
       "1 week"
     } else if (span <= 180) {
       "1 month"
-    } else {
+    } else if (span <= 1100) {
       "3 months"
+    } else {
+      # Quarterly labels run into each other beyond three years, so label
+      # years, at most about ten of them.
+      by_year <- TRUE
+      paste(ceiling(span / 3653), "years")
     }
   }
   if (is.null(date_labels)) {
     date_labels <- if (as.numeric(diff(date_range)) <= 370) {
       "%b %d"
+    } else if (by_year) {
+      "%Y"
     } else {
       "%b\n%Y"
     }

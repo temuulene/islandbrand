@@ -48,9 +48,10 @@
   )
 }
 
-# One focal colour per subject: its HSDA's balanced colour when all subjects
-# are local health areas, its HSDA colour when subjects are HSDAs, or Blue 45
-# for general groups.
+# One focal colour per subject: its HSDA's balanced colour when the subjects
+# are Island Health areas, or Blue 45 for general groups. Island Health and
+# British Columbia keep their fixed colours when they are drawn as subjects, so
+# Island Health is never the same blue as South Vancouver Island.
 .islh_subject_focus_colours <- function(styles) {
   subjects <- styles[styles$role != "comparator", , drop = FALSE]
   lha <- islh_areas("lha")
@@ -58,15 +59,18 @@
 
   out <- rep(islh_hex("blue", 45), nrow(subjects))
   names(out) <- subjects$level
-  is_lha <- subjects$official %in% lha$name
+  is_area <- subjects$role == "area"
+  is_lha <- is_area & subjects$official %in% lha$name
   if (any(is_lha)) {
     parent <- lha$hsda[match(subjects$official[is_lha], lha$name)]
     out[is_lha] <- unname(hsda_cols[parent])
   }
-  is_hsda <- subjects$official %in% names(hsda_cols)
+  is_hsda <- is_area & subjects$official %in% names(hsda_cols)
   if (any(is_hsda)) {
     out[is_hsda] <- unname(hsda_cols[subjects$official[is_hsda]])
   }
+  is_fixed <- subjects$official %in% .islh_comparator_definition$name
+  out[is_fixed] <- subjects$colour[is_fixed]
   out
 }
 
@@ -85,30 +89,55 @@
   as.character(x)
 }
 
-# Short summary of comparator latest values for a subtitle or caption.
+# The latest position any subject has a value for: the period a figure's
+# "latest" values are read as.
+.islh_end_position <- function(latest, styles) {
+  at <- latest$.group %in% styles$level[styles$role != "comparator"]
+  # With no subject values at all, the comparators' last period.
+  max(latest$.xpos[if (any(at)) at else TRUE])
+}
+
+# "2023" for each row whose latest value is not from the figure's last period,
+# as when the last year is suppressed, and "" for the rest. Without it, an older
+# value would read as the last period's.
+.islh_stale_period <- function(latest, end_position) {
+  ifelse(
+    latest$.xpos == end_position,
+    "",
+    .islh_period_text(latest$.x)
+  )
+}
+
+# Short summary of comparator latest values for a subtitle or caption. A value
+# from another period than the subjects' last one names its period.
 .islh_comparator_note <- function(
   latest,
   styles,
   comparator_levels,
   fmt,
-  area_names
+  area_names,
+  island_health_cue = "Dark blue"
 ) {
+  end_position <- .islh_end_position(latest, styles)
   items <- character()
   for (level in comparator_levels) {
-    val <- latest$.y[latest$.group == level]
-    if (length(val) == 0L || is.na(val[1])) {
+    at <- which(latest$.group == level)
+    if (length(at) == 0L || is.na(latest$.y[at[1]])) {
       next
     }
+    row <- latest[at[1], , drop = FALSE]
+    period <- .islh_stale_period(row, end_position)
+    value <- paste0(fmt$label(row$.y), if (nzchar(period)) ", ", period)
     official <- styles$official[styles$level == level]
     nm <- .islh_display_name(level, area_names)
     cue <- if (identical(official, "Island Health")) {
-      "Dark blue"
+      island_health_cue
     } else if (identical(official, "British Columbia")) {
       "Dashed grey"
     } else {
       "Long-dashed"
     }
-    items <- c(items, paste0(cue, ": ", nm, " (", fmt$label(val[1]), ")"))
+    items <- c(items, paste0(cue, ": ", nm, " (", value, ")"))
   }
   paste(items, collapse = " \u00b7 ")
 }
@@ -236,17 +265,16 @@
 
   rows <- data.frame(
     .group = subjects,
-    .name = vapply(
-      subjects,
-      .islh_display_name,
-      character(1),
-      area_names = area_names,
-      USE.NAMES = FALSE
-    ),
+    .name = .islh_display_name(subjects, area_names, styles),
     .first = sub_first$.y,
     .last = sub_last$.y,
-    .same_x = sub_first$.xpos == sub_last$.xpos,
+    .first_x = sub_first$.xpos,
+    .last_x = sub_last$.xpos,
+    .first_period = .islh_period_text(sub_first$.x),
+    .last_period = .islh_period_text(sub_last$.x),
     .colour = unname(focus_cols[subjects]),
+    .diamond = styles$official[match(subjects, styles$level)] %in%
+      "Island Health",
     stringsAsFactors = FALSE
   )
   rows <- rows[!is.na(rows$.last), , drop = FALSE]
@@ -262,14 +290,13 @@
 
   # Label with latest value and change since the first period when meaningful.
   rows$.label <- fmt$label(rows$.last)
-  has_span <- !rows$.same_x & !is.na(rows$.first)
+  has_span <- rows$.first_x != rows$.last_x
+  change <- rep(NA_character_, nrow(rows))
   if (any(has_span)) {
-    change <- rep(NA_character_, nrow(rows))
     if (format == "percent") {
       diff_pp <- (rows$.last[has_span] - rows$.first[has_span]) * 100
       change[has_span] <- paste0(
-        ifelse(diff_pp > 0, "+", ""),
-        sub("%$", "", islh_label_pct(diff_pp, scale = 1)),
+        sub("%$", "", islh_label_pct(diff_pp, scale = 1, sign = TRUE)),
         " pp"
       )
     } else {
@@ -279,14 +306,39 @@
         change[pos] <- islh_label_pct(pct, sign = TRUE)
       }
     }
-    show_chg <- !is.na(change)
-    rows$.label[show_chg] <- paste0(
-      rows$.label[show_chg],
-      " (",
-      change[show_chg],
-      ")"
+  }
+
+  # The legend names one first and one last period. A row that covers others,
+  # as when its last year is suppressed, carries its own.
+  end_position <- max(rows$.last_x)
+  end_lbl <- rows$.last_period[match(end_position, rows$.last_x)]
+  start_lbl <- NULL
+  own_period <- ifelse(rows$.last_x == end_position, "", rows$.last_period)
+  if (any(has_span)) {
+    starts <- sort(rows$.first_x[has_span])
+    counts <- tabulate(match(starts, unique(starts)))
+    start_position <- unique(starts)[which.max(counts)]
+    start_lbl <- rows$.first_period[has_span][
+      match(start_position, rows$.first_x[has_span])
+    ]
+    differs <- has_span &
+      (rows$.first_x != start_position | rows$.last_x != end_position)
+    own_period[differs] <- paste0(
+      rows$.first_period[differs],
+      "\u2013",
+      rows$.last_period[differs]
     )
   }
+  note <- ifelse(is.na(change), "", change)
+  note <- paste0(
+    note,
+    ifelse(nzchar(note) & nzchar(own_period), ", ", ""),
+    own_period
+  )
+  rows$.label <- paste0(
+    rows$.label,
+    ifelse(nzchar(note), paste0(" (", note, ")"), "")
+  )
   rows$.label_x <- pmax(rows$.first, rows$.last, na.rm = TRUE)
 
   comp_rows <- last[last$.group %in% comparator_levels, , drop = FALSE]
@@ -304,18 +356,17 @@
   }
   rows$.label_at <- rows$.label_x + 0.025 * span
 
-  start_lbl <- .islh_period_text(valid$.x[1])
-  end_lbl <- .islh_period_text(valid$.x[nrow(valid)])
   comp_note <- .islh_comparator_note(
     last,
     styles,
     comparator_levels,
     fmt,
-    area_names
+    area_names,
+    island_health_cue = "Diamond"
   )
   legend_line <- .islh_wrap_note(paste(
     c(
-      if (!identical(start_lbl, end_lbl)) {
+      if (!is.null(start_lbl)) {
         paste0("Open: ", start_lbl, " \u00b7 Filled: ", end_lbl)
       } else {
         paste0("Dot: ", end_lbl)
@@ -339,6 +390,31 @@
 
   label_pt <- base_size * 0.76
   label_width <- .islh_text_width_pt(rows$.label, label_pt)
+
+  # Island Health is a diamond, as a row or at the head of its line, so it does
+  # not rest on telling two blues apart from South Vancouver Island.
+  rows$.shape_first <- ifelse(rows$.diamond, 23, 21)
+  rows$.shape_last <- ifelse(rows$.diamond, 18, 19)
+  rows$.size_last <- ifelse(rows$.diamond, 4.4, 3.0)
+  ih_line <- comp_rows[
+    styles$official[match(comp_rows$.group, styles$level)] %in% "Island Health",
+    ,
+    drop = FALSE
+  ]
+  # The top edge of the first panel: its rows, plus the 0.6 a discrete axis
+  # leaves beyond the last one.
+  first_rows <- if (by_hsda) {
+    sum(rows$.hsda == levels(droplevels(rows$.hsda))[1])
+  } else {
+    nrow(rows)
+  }
+  ih_line$.top <- rep(first_rows + 0.6, nrow(ih_line))
+  if (by_hsda && nrow(ih_line) > 0L) {
+    ih_line$.hsda <- factor(
+      rep(levels(droplevels(rows$.hsda))[1], nrow(ih_line)),
+      levels = levels(rows$.hsda)
+    )
+  }
 
   plot <- ggplot2::ggplot(rows, ggplot2::aes(y = .data$.name))
   if (nrow(comp_rows) > 0L) {
@@ -368,8 +444,7 @@
       ) +
       ggplot2::geom_point(
         data = rows[has_span, , drop = FALSE],
-        ggplot2::aes(x = .data$.first),
-        shape = 21,
+        ggplot2::aes(x = .data$.first, shape = I(.data$.shape_first)),
         fill = "white",
         colour = islh_hex("grey", 45),
         stroke = 0.9,
@@ -378,8 +453,12 @@
   }
   plot <- plot +
     ggplot2::geom_point(
-      ggplot2::aes(x = .data$.last, colour = I(.data$.colour)),
-      size = 3.0
+      ggplot2::aes(
+        x = .data$.last,
+        colour = I(.data$.colour),
+        shape = I(.data$.shape_last),
+        size = I(.data$.size_last)
+      )
     ) +
     .islh_geom_label_halo(
       ggplot2::aes(x = .data$.label_at, label = .data$.label),
@@ -390,8 +469,17 @@
       colour = islh_hex("grey", 15),
       family = .islh_font()
     ) +
+    (if (nrow(ih_line) > 0L) {
+      ggplot2::geom_point(
+        data = ih_line,
+        ggplot2::aes(x = .data$.y, y = .data$.top, colour = I(.data$.colour)),
+        shape = 18,
+        size = 4.4
+      )
+    }) +
     ggplot2::scale_x_continuous(
       labels = fmt$axis,
+      guide = ggplot2::guide_axis(check.overlap = TRUE),
       breaks = if (format == "count") {
         .islh_count_breaks()
       } else {
@@ -480,13 +568,7 @@
   subjects <- ordered$subjects
   focus_cols <- .islh_subject_focus_colours(styles)
 
-  display <- vapply(
-    subjects,
-    .islh_display_name,
-    character(1),
-    area_names = area_names,
-    USE.NAMES = FALSE
-  )
+  display <- .islh_display_name(subjects, area_names, styles)
   name_map <- stats::setNames(display, subjects)
 
   # Build latest-value rows.
@@ -496,14 +578,20 @@
   row_levels <- rev(unname(name_map[subjects]))
   sub_last$.name <- factor(unname(name_map[subjects]), levels = row_levels)
   sub_last$.colour <- unname(focus_cols[subjects])
-  sub_last$.label <- fmt$label(sub_last$.y)
+  end_position <- .islh_end_position(last, styles)
+  stale <- .islh_stale_period(sub_last, end_position)
+  sub_last$.label <- paste0(
+    fmt$label(sub_last$.y),
+    ifelse(nzchar(stale), paste0(" (", stale, ")"), "")
+  )
   if (by_hsda) {
     sub_last$.hsda <- ordered$hsda[subjects]
   }
 
   # Sparkline panel: scale each series into [row - 0.34, row + 0.34] on one
-  # shared value range so slopes are comparable across rows.
-  sub_df <- df[df$.group %in% subjects & !is.na(df$.y), , drop = FALSE]
+  # shared value range so slopes are comparable across rows. Missing values
+  # stay in, so a line breaks at a suppressed period instead of crossing it.
+  sub_df <- df[df$.group %in% subjects, , drop = FALSE]
   sub_df$.name <- factor(unname(name_map[sub_df$.group]), levels = row_levels)
   sub_df$.colour <- unname(focus_cols[sub_df$.group])
   if (by_hsda) {
@@ -536,15 +624,20 @@
   )
   sub_df$.spark_y <- sub_df$.row_in_facet +
     0.72 * (sub_df$.y - unname(row_mids[sub_df$.group])) / max_span
-  sub_ends <- sub_df[!duplicated(sub_df$.group, fromLast = TRUE), , drop = FALSE]
+  sub_ends <- sub_df[!is.na(sub_df$.y), , drop = FALSE]
+  sub_ends <- sub_ends[
+    !duplicated(sub_ends$.group, fromLast = TRUE),
+    ,
+    drop = FALSE
+  ]
 
   # Subtle Island Health shape reference centered in each row on the same scale.
   ih_level <- styles$level[
     !is.na(styles$official) & styles$official == "Island Health"
   ]
-  ih_ref <- df[df$.group %in% ih_level & !is.na(df$.y), , drop = FALSE]
+  ih_ref <- df[df$.group %in% ih_level, , drop = FALSE]
   ih_spark <- NULL
-  if (nrow(ih_ref) > 0L) {
+  if (any(!is.na(ih_ref$.y))) {
     ih_mid <- mean(range(ih_ref$.y, na.rm = TRUE))
     row_info <- unique(sub_df[
       c(".group", ".name", ".row_in_facet", if (by_hsda) ".hsda")
@@ -565,8 +658,13 @@
     )
   }
 
-  start_lbl <- .islh_period_text(valid$.x[1])
-  end_lbl <- .islh_period_text(valid$.x[nrow(valid)])
+  # Titles name the periods drawn below them.
+  drawn <- valid[valid$.group %in% c(subjects, ih_level), , drop = FALSE]
+  start_lbl <- .islh_period_text(drawn$.x[1])
+  last_drawn_lbl <- .islh_period_text(drawn$.x[nrow(drawn)])
+  end_lbl <- .islh_period_text(
+    last$.x[match(end_position, last$.xpos)]
+  )
 
   # Left panel: centered sparklines aligned with each row's discrete name.
   if (by_hsda) {
@@ -591,7 +689,8 @@
           group = .data$.group
         ),
         colour = islh_hex("grey", 80),
-        linewidth = 0.5
+        linewidth = 0.5,
+        na.rm = TRUE
       )
   }
   left_plot <- left_plot +
@@ -602,7 +701,8 @@
         group = .data$.group,
         colour = I(.data$.colour)
       ),
-      linewidth = 1.0
+      linewidth = 1.0,
+      na.rm = TRUE
     ) +
     ggplot2::geom_point(
       data = sub_ends,
@@ -612,6 +712,16 @@
         colour = I(.data$.colour)
       ),
       size = 1.8
+    ) +
+    .islh_isolated_layer(
+      sub_df,
+      ".group",
+      ggplot2::aes(
+        x = .data$.xpos,
+        y = .data$.spark_y,
+        colour = I(.data$.colour)
+      ),
+      size = 1.2
     ) +
     axis$scale +
     (if (!by_hsda) {
@@ -630,7 +740,7 @@
       )
     }) +
     ggplot2::labs(
-      title = paste0(start_lbl, "\u2013", end_lbl, " trend"),
+      title = paste0(start_lbl, "\u2013", last_drawn_lbl, " trend"),
       x = NULL,
       y = NULL
     ) +
@@ -733,6 +843,7 @@
     ) +
     ggplot2::scale_x_continuous(
       labels = fmt$axis,
+      guide = ggplot2::guide_axis(check.overlap = TRUE),
       breaks = if (format == "count") {
         .islh_count_breaks(n = 4L)
       } else {
@@ -1007,13 +1118,7 @@
   if (nrow(ends) > 0L) {
     ends$.panel <- factor(hsda_map[ends$.group], levels = hsda_short_levels)
     ends$.colour <- unname(hi_colours[ends$.group])
-    disp <- vapply(
-      ends$.group,
-      .islh_display_name,
-      character(1),
-      area_names = area_names,
-      USE.NAMES = FALSE
-    )
+    disp <- .islh_display_name(ends$.group, area_names, styles)
     ends$.label <- paste0(disp, ": ", fmt$label(ends$.y))
   }
 
@@ -1075,14 +1180,16 @@
     ggplot2::geom_line(
       data = peers,
       colour = islh_hex("grey", 85),
-      linewidth = 0.55
+      linewidth = 0.55,
+      na.rm = TRUE
     )
   if (nrow(comps) > 0L) {
     plot <- plot +
       ggplot2::geom_line(
         data = comps,
         ggplot2::aes(colour = I(.data$.colour), linetype = I(.data$.linetype)),
-        linewidth = 0.65
+        linewidth = 0.65,
+        na.rm = TRUE
       )
   }
   if (nrow(spot) > 0L) {
@@ -1090,7 +1197,8 @@
       ggplot2::geom_line(
         data = spot,
         ggplot2::aes(colour = I(.data$.colour)),
-        linewidth = 1.25
+        linewidth = 1.25,
+        na.rm = TRUE
       )
   }
   if (nrow(ends) > 0L) {
@@ -1118,7 +1226,16 @@
         family = .islh_font()
       )
   }
+  peers$.colour <- rep(islh_hex("grey", 85), nrow(peers))
+  isolated <- lapply(list(peers, comps, spot), function(part) {
+    .islh_isolated_layer(
+      part,
+      c(".panel", ".group"),
+      ggplot2::aes(colour = I(.data$.colour))
+    )
+  })
   plot +
+    isolated +
     ggplot2::facet_wrap(
       ggplot2::vars(.data$.panel),
       ncol = length(hsda_short_levels)
@@ -1326,18 +1443,11 @@
   subjects <- ordered$subjects
 
   copy_into_panels <- function(rows, panels) {
-    if (nrow(rows) == 0L || length(panels) == 0L) {
-      out <- rows[0, , drop = FALSE]
-      out$.panel <- character()
-      return(out)
-    }
-    do.call(
-      rbind,
-      lapply(panels, function(p) {
-        rows$.panel <- rep(p, nrow(rows))
-        rows
-      })
-    )
+    n <- nrow(rows)
+    out <- rows[rep(seq_len(n), times = length(panels)), , drop = FALSE]
+    out$.panel <- rep(as.character(panels), each = n)
+    rownames(out) <- NULL
+    out
   }
 
   focus <- df[df$.group %in% subjects, , drop = FALSE]
@@ -1381,16 +1491,11 @@
   ends <- latest[latest$.group %in% subjects, , drop = FALSE]
   ends$.panel <- ends$.group
   ends$.label <- fmt$label(ends$.y)
+  ends$.stale <- .islh_stale_period(ends, .islh_end_position(latest, styles))
   ends$.focus_colour <- unname(focus_cols[ends$.group])
 
   display <- stats::setNames(
-    vapply(
-      subjects,
-      .islh_display_name,
-      character(1),
-      area_names = area_names,
-      USE.NAMES = FALSE
-    ),
+    .islh_display_name(subjects, area_names, styles),
     subjects
   )
 
@@ -1447,8 +1552,13 @@
   # so they never collide horizontally. In the stacked HSDA rows, keep a
   # compact strip and draw the latest value beside each line end to preserve
   # vertical plot height.
+  in_strip <- parts$ends[match(panels, parts$ends$.panel), , drop = FALSE]
   val_map <- stats::setNames(
-    parts$ends$.label[match(panels, parts$ends$.panel)],
+    ifelse(
+      is.na(in_strip$.stale) | !nzchar(in_strip$.stale),
+      in_strip$.label,
+      paste0(in_strip$.label, " (", in_strip$.stale, ")")
+    ),
     panels
   )
   strip_labels <- stats::setNames(
@@ -1492,7 +1602,8 @@
       ggplot2::geom_line(
         data = context_lines,
         colour = islh_hex("grey", 85),
-        linewidth = 0.4
+        linewidth = 0.4,
+        na.rm = TRUE
       )
   }
   if (band) {
@@ -1513,14 +1624,16 @@
       ggplot2::geom_line(
         data = comps,
         ggplot2::aes(colour = .data$.group, linetype = .data$.linetype),
-        linewidth = 0.55
+        linewidth = 0.55,
+        na.rm = TRUE
       )
   }
   plot <- plot +
     ggplot2::geom_line(
       data = focus,
       ggplot2::aes(colour = I(.data$.focus_colour)),
-      linewidth = 1.25
+      linewidth = 1.25,
+      na.rm = TRUE
     ) +
     ggplot2::geom_point(
       data = ends,
@@ -1545,6 +1658,17 @@
       )
   }
   plot +
+    .islh_isolated_layer(
+      comps,
+      c(".panel", ".group"),
+      ggplot2::aes(colour = .data$.group),
+      size = 1.1
+    ) +
+    .islh_isolated_layer(
+      focus,
+      c(".panel", ".group"),
+      ggplot2::aes(colour = I(.data$.focus_colour))
+    ) +
     ggplot2::facet_wrap(
       ggplot2::vars(.data$.panel),
       ncol = n_cols,
@@ -1640,18 +1764,22 @@
       stringsAsFactors = FALSE
     )
   }
+  end_position <- .islh_end_position(parts$latest, styles)
   for (level in parts$comparator_levels) {
-    value <- parts$latest$.y[parts$latest$.group == level]
-    if (length(value) == 0L) {
+    row <- parts$latest[parts$latest$.group == level, , drop = FALSE]
+    if (nrow(row) == 0L) {
       next
     }
+    period <- .islh_stale_period(row, end_position)
     entries <- rbind(
       entries,
       data.frame(
         key = paste0(
           suppressWarnings(islh_area_name(level, "short")),
           " (",
-          fmt$label(value),
+          fmt$label(row$.y),
+          if (nzchar(period)) ", ",
+          period,
           ")"
         ),
         colour = styles$colour[styles$level == level],

@@ -57,6 +57,10 @@ no tooltip. Explicit axis and fill labels are also used in the tooltips.
 Reference numbers display up to two decimal places without changing the
 underlying values.
 
+A combined plot, such as a patchwork or the \code{"sparkbar"} and \code{"hsda"}
+layouts of \code{\link[=islh_trend_plot]{islh_trend_plot()}}, is refused, because plotly would keep only
+its last panel.
+
 Plotly converts common ggplot layers, but some extension geoms, map
 coordinates and theme details are not supported. Check the rendered plot
 before sharing. Use the original plot when conversion is unsuitable.

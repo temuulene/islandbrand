@@ -98,6 +98,11 @@ islh_area_name(c("Central Island", "BC", "424"))
 islh_area_name(c("Central Vancouver Island", "British Columbia"), "short")
 ```
 
+HSDA colours need every area in a figure, besides the comparators, to be an
+Island Health area. Some regional districts share a name with a local health
+area, such as Comox Valley, so a figure of regional districts takes general
+colours instead, and a message says so.
+
 ## Trend lines
 
 `islh_trend_plot()` covers the trend slides. Each line is named at its end
@@ -164,7 +169,7 @@ several views of the exact same table:
 - `layout = "hsda"`: one tinted row of small multiples per HSDA (needs
   patchwork).
 
-```{r trend-lha-dumbbell, fig.width=10, fig.height=6, fig.alt="Connected dot plot of all 14 local health areas grouped by South, Central and North Island. Open dots show 2015 rates and filled dots show 2024 rates, with vertical lines for Island Health (534.4) and BC (448.4). Vancouver Island West is highest at 773.6 and Saanich Peninsula lowest at 384.8."}
+```{r trend-lha-dumbbell, fig.width=10, fig.height=6, fig.alt="Connected dot plot of all 14 local health areas grouped by South, Central and North Island. Open dots show 2015 rates and filled dots show 2024 rates, with vertical lines for Island Health (534.4), headed by a diamond, and BC (448.4). Vancouver Island West is highest at 773.6 and Saanich Peninsula lowest at 384.8."}
 islh_trend_plot(
   lha,
   layout = "dumbbell",

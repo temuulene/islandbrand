@@ -113,10 +113,12 @@ so there is no legend to decode.
 \details{
 \itemize{
 \item Island Health is Blue 20 and British Columbia a dashed Grey 45, whatever
-else is in the figure. Island Health areas keep their colours from
-\code{\link[=islh_areas]{islh_areas()}} (South in Blue, Central in Fern, North in Thistle). Other
-groups, such as age groups, take brand colours in order (Blue, Thistle,
-Fern, Cedar).
+else is in the figure. When every other group is an Island Health area,
+they keep their colours from \code{\link[=islh_areas]{islh_areas()}} (South in Blue, Central in
+Fern, North in Thistle). Otherwise, all of them take brand colours in
+order (Blue, Thistle, Fern, Cedar). Regional districts share some names
+with local health areas, so a few matching names do not make a figure one
+of Island Health areas; a message says when this happens.
 \item Each line ends with a label such as \code{"Island Health: 534.4"}, in the
 line's colour, darkened where needed to reach 4.5:1 on white. By default,
 short names (\code{"Central Island"}, \code{"BC"}) keep the right margin compact.
@@ -125,6 +127,10 @@ figure rounds the same way as every other slide.
 \item With \code{zero = "auto"}, the y axis anchors at zero when values sit near
 zero, and frames the data cleanly when values sit well above zero, so
 trends are not squashed into the top of the slide.
+\item A line breaks at a missing value, such as a suppressed year. A value with
+no neighbour to join is drawn as a dot. Where a layout writes latest values
+away from their line, one from an earlier period than the rest says so, as
+in \code{"456.1 (2023)"}.
 \item More than \code{max_lines} lines, not counting comparators, cannot be told
 apart in one panel. With \code{layout = "auto"} the figure switches to an HSDA
 spotlight plot (\code{"hsda_spotlight"}) for local health area data, or a
@@ -147,7 +153,8 @@ preserves the full time series while keeping every panel readable.
 \code{"dumbbell"} draws one horizontal row per group, with an open dot for its
 earliest period, a filled dot for its latest period, a segment joining them,
 the latest value and change on the right, and vertical lines for the
-comparators. Local health areas group by HSDA by default (\code{group_by = "auto"}). It returns a single ggplot.
+comparators. Island Health is marked with a dark blue diamond, at the head of
+its line or as a row of its own when it is not a comparator. Local health areas group by HSDA by default (\code{group_by = "auto"}). It returns a single ggplot.
 
 \code{"sparkbar"} puts a 10-year sparkline beside each group's latest value (with
 optional confidence whiskers) and vertical comparator lines, aligned row by

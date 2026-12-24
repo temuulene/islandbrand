@@ -6,10 +6,12 @@
 #' so there is no legend to decode.
 #'
 #' * Island Health is Blue 20 and British Columbia a dashed Grey 45, whatever
-#'   else is in the figure. Island Health areas keep their colours from
-#'   [islh_areas()] (South in Blue, Central in Fern, North in Thistle). Other
-#'   groups, such as age groups, take brand colours in order (Blue, Thistle,
-#'   Fern, Cedar).
+#'   else is in the figure. When every other group is an Island Health area,
+#'   they keep their colours from [islh_areas()] (South in Blue, Central in
+#'   Fern, North in Thistle). Otherwise, all of them take brand colours in
+#'   order (Blue, Thistle, Fern, Cedar). Regional districts share some names
+#'   with local health areas, so a few matching names do not make a figure one
+#'   of Island Health areas; a message says when this happens.
 #' * Each line ends with a label such as `"Island Health: 534.4"`, in the
 #'   line's colour, darkened where needed to reach 4.5:1 on white. By default,
 #'   short names (`"Central Island"`, `"BC"`) keep the right margin compact.
@@ -18,6 +20,10 @@
 #' * With `zero = "auto"`, the y axis anchors at zero when values sit near
 #'   zero, and frames the data cleanly when values sit well above zero, so
 #'   trends are not squashed into the top of the slide.
+#' * A line breaks at a missing value, such as a suppressed year. A value with
+#'   no neighbour to join is drawn as a dot. Where a layout writes latest values
+#'   away from their line, one from an earlier period than the rest says so, as
+#'   in `"456.1 (2023)"`.
 #' * More than `max_lines` lines, not counting comparators, cannot be told
 #'   apart in one panel. With `layout = "auto"` the figure switches to an HSDA
 #'   spotlight plot (`"hsda_spotlight"`) for local health area data, or a
@@ -38,7 +44,8 @@
 #' `"dumbbell"` draws one horizontal row per group, with an open dot for its
 #' earliest period, a filled dot for its latest period, a segment joining them,
 #' the latest value and change on the right, and vertical lines for the
-#' comparators. Local health areas group by HSDA by default (`group_by =
+#' comparators. Island Health is marked with a dark blue diamond, at the head of
+#' its line or as a row of its own when it is not a comparator. Local health areas group by HSDA by default (`group_by =
 #' "auto"`). It returns a single ggplot.
 #'
 #' `"sparkbar"` puts a 10-year sparkline beside each group's latest value (with
@@ -277,6 +284,7 @@ islh_trend_plot <- function(
     styles,
     facets = if (is.null(facet_name)) NULL else df$.facet
   )
+  .islh_inform_partial_areas(styles)
 
   subjects <- styles$level[styles$role != "comparator"]
   lha_names <- islh_areas("lha")$name
@@ -461,13 +469,7 @@ islh_trend_plot <- function(
     ,
     drop = FALSE
   ]
-  display_names <- vapply(
-    ends$.group,
-    .islh_display_name,
-    character(1),
-    area_names = area_names,
-    USE.NAMES = FALSE
-  )
+  display_names <- .islh_display_name(ends$.group, area_names, styles)
   ends$.label <- paste0(display_names, ": ", fmt$label(ends$.y))
   ends$.text_colour <- styles$text_colour[match(ends$.group, styles$level)]
 
@@ -594,7 +596,8 @@ islh_trend_plot <- function(
   plot <- plot +
     ggplot2::geom_line(
       ggplot2::aes(colour = .data$.group, linetype = .data$.linetype),
-      linewidth = 1.05
+      linewidth = 1.05,
+      na.rm = TRUE
     )
   if (ci_mode == "end") {
     if (nrow(ci_dodged) > 0L) {
@@ -669,6 +672,12 @@ islh_trend_plot <- function(
       fontface = "bold",
       family = .islh_font()
     ) +
+    .islh_isolated_layer(
+      df,
+      c(".panel", ".group"),
+      ggplot2::aes(colour = .data$.group),
+      size = 1.8
+    ) +
     ggplot2::scale_colour_manual(values = colours, guide = "none") +
     ggplot2::scale_fill_manual(values = colours, guide = "none") +
     ggplot2::scale_linetype_identity(guide = "none") +
@@ -702,12 +711,21 @@ islh_trend_plot <- function(
   .islh_layout_width(plot, needed)
 }
 
-# Display name helper for end labels and panel titles.
-.islh_display_name <- function(name, area_names = "short") {
+# Names as end labels, rows and panel titles write them. A group that shares a
+# local health area's name but is not treated as one (see
+# .islh_group_styles()) keeps its own spelling.
+.islh_display_name <- function(name, area_names = "short", styles = NULL) {
+  name <- as.character(name)
   if (area_names == "as_is") {
-    return(as.character(name))
+    return(name)
   }
-  suppressWarnings(islh_area_name(as.character(name), style = area_names))
+  official <- unname(.islh_area_lookup()[tolower(trimws(name))])
+  if (!is.null(styles)) {
+    namesake <- styles$role == "other" &
+      styles$official %in% islh_areas("lha")$name
+    official[name %in% styles$level[namesake]] <- NA_character_
+  }
+  .islh_write_area_names(name, official, area_names)
 }
 
 # Validate and resolve `zero` ("auto", TRUE or FALSE).
@@ -819,8 +837,11 @@ islh_trend_plot <- function(
   list(data = df, group_panel = group_panel)
 }
 
-# Anchored whole-number breaks for integer periods (such as years 2015:2024):
-# always show the start and end period so the span is clear at a glance.
+# Whole-number breaks for integer periods (such as years 2015:2024). The first
+# and last period are always labelled, so the span is clear at a glance, and
+# the steps between are even. When no even step ends on the last period, only
+# the final gap is shorter, and by no more than half, so its two labels do not
+# run together. A full-width panel labels every one of up to seven periods.
 .islh_year_breaks <- function(x, n_breaks = 5L) {
   lo <- min(x, na.rm = TRUE)
   hi <- max(x, na.rm = TRUE)
@@ -831,7 +852,7 @@ islh_trend_plot <- function(
   if (n_breaks <= 2L || span == 1) {
     return(unique(c(lo, hi)))
   }
-  if (span + 1 <= n_breaks) {
+  if (span + 1 <= if (n_breaks >= 5L) max(n_breaks, 7L) else n_breaks) {
     return(seq(lo, hi, by = 1))
   }
   # Prefer an exact divisor of `span` that yields <= n_breaks ticks.
@@ -841,7 +862,9 @@ islh_trend_plot <- function(
   if (length(divisors) > 0L && span / divisors[1] >= 2) {
     return(seq(lo, hi, by = divisors[1]))
   }
-  unique(round(seq(lo, hi, length.out = min(n_breaks, span + 1))))
+  left_over <- span %% candidates
+  step <- candidates[left_over == 0 | left_over >= candidates / 2][1]
+  unique(c(seq(lo, hi, by = step), hi))
 }
 
 # Numeric positions for the x axis and the scale that labels them. Labels
@@ -878,6 +901,9 @@ islh_trend_plot <- function(
           scales::breaks_extended(n = n_breaks)
         },
         labels = function(b) format(b, big.mark = "", trim = TRUE),
+        # A narrow panel drops labels rather than printing them over each
+        # other.
+        guide = ggplot2::guide_axis(check.overlap = TRUE),
         expand = ggplot2::expansion(mult = c(0.02, 0.02))
       )
     ))

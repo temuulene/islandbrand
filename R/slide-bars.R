@@ -6,8 +6,9 @@
 #' fixed HSDA colours by default (South in Blue 45, Central in Fern 45, North
 #' in Thistle 50), matching [islh_trend_plot()] across every slide. Set
 #' `area_colours = FALSE` to draw every non-comparator bar in light Blue 80
-#' instead. For non-area groups (such as counts by year or leading causes),
-#' bars take Blue 45 when no comparator is present, or Blue 80 alongside a
+#' instead. When only some names match an Island Health area, as with regional
+#' districts, none of them takes an HSDA colour. For non-area groups (such as
+#' counts by year or leading causes), bars take Blue 45 when no comparator is present, or Blue 80 alongside a
 #' comparator.
 #'
 #' The same function draws counts by year (`area = year`, `format = "count"`,
@@ -139,6 +140,9 @@ islh_bar_compare <- function(
     styles,
     facets = if (is.null(facet_name)) NULL else df$.facet
   )
+  if (area_colours) {
+    .islh_inform_partial_areas(styles)
+  }
   # Comparators keep their fixed colours (Island Health Blue 20, BC Grey 45).
   # Recognized Island Health areas keep their HSDA colours when area_colours is
   # TRUE so bar charts match trend charts across the deck; non-area bars stay
@@ -176,13 +180,7 @@ islh_bar_compare <- function(
   label_pt <- base_size * 0.92
 
   axis_labels <- stats::setNames(
-    vapply(
-      levels,
-      .islh_display_name,
-      character(1),
-      area_names = area_names,
-      USE.NAMES = FALSE
-    ),
+    .islh_display_name(levels, area_names, styles),
     levels
   )
 
@@ -679,7 +677,10 @@ islh_season_plot <- function(
       colour = .data$.season
     )
   ) +
-    ggplot2::geom_line(ggplot2::aes(linewidth = I(.data$.width))) +
+    ggplot2::geom_line(
+      ggplot2::aes(linewidth = I(.data$.width)),
+      na.rm = TRUE
+    ) +
     ggplot2::geom_point(
       data = ends[ends$.season == current, , drop = FALSE],
       size = 2.4
@@ -696,6 +697,11 @@ islh_season_plot <- function(
       size = label_pt / ggplot2::.pt,
       fontface = "bold",
       family = .islh_font()
+    ) +
+    .islh_isolated_layer(
+      df,
+      ".season",
+      ggplot2::aes(colour = .data$.season)
     ) +
     ggplot2::scale_colour_manual(values = colours, guide = "none") +
     axis$scale +

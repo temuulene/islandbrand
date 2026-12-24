@@ -36,6 +36,10 @@
 #' Reference numbers display up to two decimal places without changing the
 #' underlying values.
 #'
+#' A combined plot, such as a patchwork or the `"sparkbar"` and `"hsda"`
+#' layouts of [islh_trend_plot()], is refused, because plotly would keep only
+#' its last panel.
+#'
 #' Plotly converts common ggplot layers, but some extension geoms, map
 #' coordinates and theme details are not supported. Check the rendered plot
 #' before sharing. Use the original plot when conversion is unsuitable.
@@ -72,6 +76,15 @@ islh_plotly <- function(
       )
     )
   }
+  if (inherits(plot, "patchwork")) {
+    .islh_abort(c(
+      "{.arg plot} combines several plots, and plotly would keep only the last
+       one.",
+      i = "Convert each plot on its own. For {.fn islh_trend_plot}, use a
+           single-plot layout such as {.val dumbbell} or
+           {.val small_multiples}."
+    ))
+  }
   width <- .islh_widget_dimension(width, "width")
   height <- .islh_widget_dimension(height, "height")
   embed_fonts <- .islh_check_flag(embed_fonts, "embed_fonts")
@@ -87,6 +100,7 @@ islh_plotly <- function(
     plot <- plot + (base + plot$theme)
   }
   plot <- plot + ggplot2::labs(title = NULL, subtitle = NULL, caption = NULL)
+  plot <- .islh_labels_as_text(plot)
   hover <- .islh_prepare_epi_hover(plot, tooltip)
   args <- .islh_widget_args(
     list(p = hover$plot, tooltip = tooltip, width = width, height = height),
@@ -94,6 +108,7 @@ islh_plotly <- function(
   )
   widget <- do.call(plotly::ggplotly, args)
   widget <- .islh_finish_epi_hover(widget, hover$state)
+  widget <- .islh_place_plotly_text(widget, plot)
   widget <- plotly::config(
     widget,
     displaylogo = FALSE,
@@ -107,4 +122,60 @@ islh_plotly <- function(
     labels[[3]],
     embed_fonts
   )
+}
+
+# plotly cannot draw geom_label() and leaves it out, which would drop the
+# values written on the dumbbell and spotlight figures. Text without the box
+# keeps them. Layers are cloned, so the plot passed in is not changed.
+.islh_labels_as_text <- function(plot) {
+  plot$layers <- lapply(plot$layers, function(layer) {
+    if (!inherits(layer$geom, "GeomLabel")) {
+      return(layer)
+    }
+    ggplot2::ggproto(NULL, layer, geom = ggplot2::GeomText)
+  })
+  plot
+}
+
+# plotly centres every text label on its point, whatever its `hjust`, so a
+# label meant to start beside a line's end covers it. Put the labels of layers
+# with a fixed `hjust` of 0 or 1 back on their side of the point.
+.islh_place_plotly_text <- function(widget, plot) {
+  sides <- list(right = character(), left = character())
+  for (layer in plot$layers) {
+    hjust <- layer$aes_params$hjust
+    if (
+      !inherits(layer$geom, "GeomText") ||
+        !is.numeric(hjust) ||
+        length(hjust) != 1L ||
+        !hjust %in% c(0, 1)
+    ) {
+      next
+    }
+    data <- if (is.data.frame(layer$data)) layer$data else plot$data
+    quo <- layer$mapping$label
+    if (is.null(quo)) {
+      quo <- plot$mapping$label
+    }
+    labels <- tryCatch(
+      as.character(rlang::eval_tidy(quo, data)),
+      error = function(condition) character()
+    )
+    side <- if (hjust == 0) "right" else "left"
+    sides[[side]] <- c(sides[[side]], labels)
+  }
+  widget$x$data <- lapply(widget$x$data, function(trace) {
+    if (!identical(trace$mode, "text") || length(trace$text) == 0L) {
+      return(trace)
+    }
+    for (side in names(sides)) {
+      if (all(trace$text %in% sides[[side]])) {
+        trace$textposition <- paste("middle", side)
+        trace$cliponaxis <- FALSE
+        break
+      }
+    }
+    trace
+  })
+  widget
 }
