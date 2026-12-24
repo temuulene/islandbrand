@@ -69,6 +69,8 @@ test_that("nothing is installed when the format is ready", {
 })
 
 test_that("upgrading a loaded package asks for a restart", {
+  # Loaded here, so the test does not depend on an earlier one having used it.
+  loadNamespace("ggplot2")
   calls <- local_fake_installer()
   local_mocked_bindings(
     islh_check = function(format, ...) {

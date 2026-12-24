@@ -67,7 +67,11 @@
 #   Columbia is dashed. A comparator the package does not know, such as
 #   "Canada" or "Total", is matched by its name as written and drawn in a
 #   dark colour with long dashes, so it reads as a reference line.
-# * Island Health areas keep their fixed line colours from islh_areas().
+# * Island Health areas keep their fixed line colours from islh_areas(), as
+#   long as every group is one. A few matches among other names usually mean
+#   other geographies, such as regional districts, which share names with local
+#   health areas. Colouring only those by HSDA would show a grouping that is
+#   not in the data, so then no group is treated as an area.
 # * Anything else takes the next colour from .islh_pal_lines(), counted within
 #   its panel, so a split figure reuses colours rather than running out.
 .islh_group_styles <- function(levels, comparators, panel = NULL) {
@@ -89,6 +93,10 @@
     "comparator",
     ifelse(is.na(colour), "other", "area")
   )
+  if (any(role == "other")) {
+    fixed <- official %in% .islh_comparator_definition$name
+    role[role == "area" & !fixed] <- "other"
+  }
   linetype <- ifelse(
     !is.na(official) & official == "British Columbia",
     "22",
@@ -125,6 +133,24 @@
   )
 }
 
+# Says why no HSDA colours are used when only some groups match an area.
+.islh_inform_partial_areas <- function(styles) {
+  matched <- styles$level[
+    styles$role == "other" &
+      !is.na(styles$official) &
+      !styles$official %in% .islh_comparator_definition$name
+  ]
+  if (length(matched) == 0L) {
+    return(invisible(FALSE))
+  }
+  .islh_inform(c(
+    "i" = "Only some groups match an Island Health area ({.val {matched}}), so
+           HSDA colours are not used.",
+    " " = "Name comparison rows in {.arg comparators} to keep them."
+  ))
+  invisible(TRUE)
+}
+
 # A colour dark enough for text on white: the colour itself when it reaches
 # 4.5:1, otherwise the same hue mixed towards Grey 10 until it does.
 .islh_text_colour <- function(colour) {
@@ -149,6 +175,34 @@
     character(1),
     USE.NAMES = FALSE
   )
+}
+
+# Rows with a value but no neighbour to join it to: a value between two
+# suppressed ones, or a group's only value. A line needs two points, so these
+# would be missing from the figure with nothing to say so.
+.islh_isolated_rows <- function(data, by) {
+  if (nrow(data) == 0L) {
+    return(data)
+  }
+  ids <- .islh_group_ids(data, by)
+  ord <- order(ids, data$.xpos)
+  data <- data[ord, , drop = FALSE]
+  ids <- ids[ord]
+  n <- length(ids)
+  has <- !is.na(data$.y)
+  same <- ids[-1L] == ids[-n]
+  joined <- has[-1L] & has[-n] & same
+  alone <- has & !c(FALSE, joined) & !c(joined, FALSE)
+  data[alone, , drop = FALSE]
+}
+
+# Draws those rows as small dots, or nothing when there are none.
+.islh_isolated_layer <- function(data, by, mapping, size = 1.4) {
+  alone <- .islh_isolated_rows(data, by)
+  if (nrow(alone) == 0L) {
+    return(NULL)
+  }
+  ggplot2::geom_point(data = alone, mapping = mapping, size = size)
 }
 
 # Spreads end labels that could collide: those whose lines end at about the

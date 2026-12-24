@@ -76,7 +76,8 @@ period or months of different lengths, so set \code{bar_width} for irregular
 periods.}
 
 \item{date_breaks, date_labels}{Values passed to \code{ggplot2::scale_x_date()}.
-Useful defaults are selected when omitted.}
+Useful defaults are selected when omitted: a curve longer than three years
+is labelled by year.}
 
 \item{max_cases}{Maximum number of rectangles allowed with
 \code{style = "cases"}.}
