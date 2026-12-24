@@ -138,12 +138,21 @@ islh_label_pct <- function(
   out <- rep(NA_character_, length(x))
   ok <- !is.na(x)
   if (any(ok)) {
-    out[ok] <- formatC(
-      .islh_round_half_up(x[ok], digits),
-      format = "f",
-      digits = digits,
-      big.mark = big_mark
-    )
+    # Adding separators is by far the slowest step, so each distinct value is
+    # written once, and only values that need a separator get that treatment.
+    value <- .islh_round_half_up(x[ok], digits)
+    distinct <- unique(value)
+    text <- formatC(distinct, format = "f", digits = digits)
+    large <- abs(distinct) >= 1000
+    if (nzchar(big_mark) && any(large)) {
+      text[large] <- formatC(
+        distinct[large],
+        format = "f",
+        digits = digits,
+        big.mark = big_mark
+      )
+    }
+    out[ok] <- text[match(value, distinct)]
   }
   out
 }
