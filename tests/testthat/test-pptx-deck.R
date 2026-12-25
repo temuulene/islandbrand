@@ -215,13 +215,14 @@ test_that("a callout's text shrinks to fit its card", {
     text <- text[[length(text)]]
     as.numeric(sub('.*sz="([0-9]+)".*', "\\1", text)) / 100
   }
-  expect_equal(size(list(width = 3.5, height = 4)), 54)
+  # Wide enough for any font the test machine has.
+  expect_equal(size(list(width = 5, height = 4)), 54)
   expect_lt(size(list(width = 1.8, height = 4)), 54)
   # The large type gives way before the small type does.
-  short <- list(width = 3.5, height = 1.7)
+  short <- list(width = 5, height = 1.7)
   expect_lt(size(short), 54)
   expect_equal(size(short, 4), 14)
-  expect_lt(size(list(width = 3.5, height = 1.2), 4), 14)
+  expect_lt(size(list(width = 5, height = 1.2), 4), 14)
   # The arrow and comparison are left out when there are none.
   plain <- attr(islh_stat_callout(12), "islh_callout")
   expect_length(.islh_deck_card(plain, list(width = 3, height = 2), spec), 1L)
