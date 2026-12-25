@@ -71,6 +71,7 @@ islh_help <- function() {
     '  islh_save_plot("f.png", preset = "phs_wide")   PHS deck: also phs_half,',
     "                                phs_third and phs_callout",
     "  islh_pptx_place(deck, \"f.png\", frame = \"Content Placeholder 2\")",
+    "  islh_pptx_deck(\"deck.pptx\", figures, template)   one slide per figure",
     "",
     "STARTING A REPORT",
     "  islh_create_report(\"my-report\", format = \"docx\")",

@@ -717,7 +717,16 @@ islh_season_plot <- function(
     ) +
     theme_islh(base_size = base_size) +
     ggplot2::theme(plot.margin = ggplot2::margin(6, label_width + 12, 6, 6))
-  plot
+  .islh_label_height(
+    plot,
+    ends$.label_y,
+    # Labels of seasons that end far apart are never beside each other.
+    round(ends$.xpos / (0.1 * x_span)),
+    gap = gap,
+    panels_height = panel_height,
+    base_size = base_size,
+    title = !is.null(title)
+  )
 }
 
 #' Draw 100% stacked bars of shares

@@ -1,5 +1,13 @@
 # islandbrand (development version)
 
+* New `islh_pptx_deck()` builds a slide deck from a list of figures. Each
+  figure gets a slide of your PowerPoint template, with its title moved onto
+  the slide, alternative text and speaker notes. The figure is drawn to fit
+  the space on the slide, so nothing is stretched.
+* `islh_save_plot()` warns when a crowded figure is saved too short, and says
+  what text size or height would fit. The row layouts of `islh_trend_plot()`
+  with all 14 local health areas printed names over each other at the PHS
+  presets.
 * The guides are easier to follow for R users who know no other programming
   language. The "Writing reports" guide no longer prints a table's raw HTML,
   and its figure example is no longer blank. Example chunks now start with

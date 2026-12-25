@@ -364,14 +364,82 @@ Small multiples of 14 LHAs need the width of `"phs_wide"`.
 `islh_save_plot()` warns when a figure is saved too narrow for its layout,
 such as 14 panels at `"phs_third"`, and says what width would fit.
 
-`islh_pptx_place()` can put the figure on the slide for you. It works with the
-officer package, which reads and writes PowerPoint files. Open the PHS template
-with `read_pptx()`, add a slide, then name the frame that the figure goes in:
+Fourteen rows of names also need smaller text to fit the height of the deck
+presets. When you save the `"dumbbell"`, `"sparkbar"`, `"small_multiples"` or
+`"hsda"` layout for the deck, add `text_scale = 1.3`:
+
+```{r save-lha, eval=FALSE}
+plot <- islh_trend_plot(lha, layout = "dumbbell")
+islh_save_plot(
+  "figures/trend-lha.png",
+  plot,
+  preset = "phs_wide",
+  text_scale = 1.3
+)
+```
+
+## Building a whole deck
+
+`islh_pptx_deck()` makes the slides for you. Give it a list of figures and
+your copy of the Island Health PowerPoint template. Each figure gets its own
+slide, and the figure's title becomes the slide's title. You do not need to
+save the figures first.
+
+```{r deck, eval=FALSE}
+hsda <- subset(trends, area_level != "LHA")
+latest <- subset(hsda, period == 2024)
+
+figures <- list(
+  islh_trend_plot(hsda, title = "Central Island has the highest rate"),
+  islh_bar_compare(latest, title = "Central and North Island lead in 2024"),
+  islh_trend_plot(
+    lha,
+    layout = "dumbbell",
+    title = "Rates rose in every local health area"
+  )
+)
+
+islh_pptx_deck(
+  "rates-update.pptx",
+  figures,
+  template = "island-health-template.potx",
+  alt = c(
+    "Five lines from 2015 to 2024. Central Island is highest at 580.5.",
+    "Bars of 2024 rates. Central Island is highest and BC is lowest.",
+    "First and latest rate for 14 areas. Every area rose."
+  ),
+  notes = c("All rates are per 100,000.", NA, NA),
+  deck_title = "Rates in Island Health",
+  deck_subtitle = "2015 to 2024"
+)
+```
+
+A few things to know:
+
+- **Alternative text** in `alt` is read aloud by screen readers. Say what the
+  figure shows. Without it, the slide's title is used.
+- **Speaker notes** go in `notes`. Use `NA` for a slide with none.
+- **Text size** is the same on every slide, except for a crowded figure such
+  as the 14 local health areas. Its text is drawn smaller so that the labels
+  do not overlap, and a message tells you.
+- **Titles** in the Island Health template's figure layout are in capitals.
+  For bold titles in ordinary letters, add `layout = "Text + Chart"`.
+- **Saved figures** work too. Put the path to a PNG in the list, such as a
+  number tile, and give its title in `titles`.
+- **Your edits are safe.** The function stops if the file already exists. Add
+  `overwrite = TRUE` to build it again, which replaces any changes you made in
+  PowerPoint.
+
+## Adding a figure to a deck you already have
+
+`islh_pptx_place()` puts one saved figure on a slide. It works with the
+officer package, which reads and writes PowerPoint files. Open the deck with
+`read_pptx()`, add a slide, then name the frame that the figure goes in:
 
 ```{r pptx, eval=FALSE}
 library(officer)
 
-deck <- read_pptx("phs-template.pptx")
+deck <- read_pptx("phs-update.pptx")
 deck <- add_slide(deck, layout = "Title and Content")
 deck <- islh_pptx_place(
   deck,
@@ -379,7 +447,7 @@ deck <- islh_pptx_place(
   frame = "Content Placeholder 2",
   alt = "Rates by HSDA, 2015 to 2024"
 )
-print(deck, target = "phs-update.pptx")
+print(deck, target = "phs-update-new.pptx")
 ```
 
 `layout_properties(deck)` lists the frame names in a template.

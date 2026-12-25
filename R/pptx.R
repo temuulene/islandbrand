@@ -27,6 +27,8 @@
 #' @return `x`, with the figure added to its current slide, invisibly, so
 #'   calls can be piped.
 #'
+#' @seealso [islh_pptx_deck()] to build a whole deck from a list of figures.
+#'
 #' @examples
 #' \dontshow{.islh_example_font <- get0("font", getFromNamespace(".islh_state", "islandbrand"), inherits = FALSE)
 #' assign("font", "", envir = getFromNamespace(".islh_state", "islandbrand"))}

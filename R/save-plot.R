@@ -124,6 +124,7 @@ islh_save_plot <- function(
   )
 
   .islh_check_layout_width(plot, width, text_scale)
+  .islh_check_layout_height(plot, height, text_scale)
 
   ggplot2::ggsave(
     filename = filename,
@@ -185,6 +186,39 @@ islh_save_plot <- function(
       )
     ))
   }
+  invisible(TRUE)
+}
+
+# The height in points a crowded figure needs, counting its title when it has
+# one, or NULL when it suits any height.
+.islh_height_needed <- function(plot) {
+  needed <- attr(plot, "islh_layout_height", exact = TRUE)
+  if (!is.numeric(needed) || length(needed) != 2L || anyNA(needed)) {
+    return(NULL)
+  }
+  has_title <- !is.na(.islh_plot_title(plot))
+  needed[["body"]] + has_title * needed[["title"]]
+}
+
+# The same for height: 14 areas in rows need smaller text on a short figure,
+# or their names print over each other.
+.islh_check_layout_height <- function(plot, height, text_scale) {
+  needed <- .islh_height_needed(plot)
+  if (is.null(needed) || height * 72 / text_scale >= 0.8 * needed) {
+    return(invisible(TRUE))
+  }
+  taller <- formatC(needed * text_scale / 72, format = "f", digits = 1)
+  smaller <- floor(10 * height * 72 / needed) / 10
+  .islh_warn(c(
+    "This figure needs more height than this size gives it, so its labels may
+     overlap.",
+    i = if (smaller >= 1) {
+      "Save it with {.code text_scale = {smaller}} for smaller text, or
+       {taller} inches tall."
+    } else {
+      "Save it {taller} inches tall, or show fewer areas."
+    }
+  ))
   invisible(TRUE)
 }
 
