@@ -15,9 +15,9 @@ islh_slide(
 )
 }
 \arguments{
-\item{figure}{A plot, or a list of two plots to show side by side. The path
-to a PNG saved with \code{\link[=islh_save_plot]{islh_save_plot()}} also works, and is placed at the
-size it was saved.}
+\item{figure}{A plot, or a list of two plots to show side by side. The
+file name of a figure saved with \code{\link[=islh_save_plot]{islh_save_plot()}} also works, such as
+\code{"figures/trend.png"}. It is placed at the size it was saved.}
 
 \item{title}{The slide's title: the key message, such as "Island Health
 stays above BC". Without it, the figure's own title moves to the slide.

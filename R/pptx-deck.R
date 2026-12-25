@@ -24,9 +24,9 @@
 #' | Two figures with a `message` | The figures side by side, with the message below them |
 #' | Two figures with a `callout` | The figures side by side, and the column on the right |
 #'
-#' @param figure A plot, or a list of two plots to show side by side. The path
-#'   to a PNG saved with [islh_save_plot()] also works, and is placed at the
-#'   size it was saved.
+#' @param figure A plot, or a list of two plots to show side by side. The
+#'   file name of a figure saved with [islh_save_plot()] also works, such as
+#'   `"figures/trend.png"`. It is placed at the size it was saved.
 #' @param title The slide's title: the key message, such as "Island Health
 #'   stays above BC". Without it, the figure's own title moves to the slide.
 #'   With two figures, give a title here; each figure keeps its own above it.
@@ -180,13 +180,15 @@ print.islh_slide <- function(x, ...) {
 #' @param filename Output file, ending in `.pptx`.
 #' @param slides A list of slides from [islh_slide()], in order. An item can
 #'   also be a plot that has a title.
-#' @param template Path to the PowerPoint template, a `.potx` or `.pptx` file.
+#' @param template File name of the PowerPoint template, ending in `.potx` or
+#'   `.pptx`. If it is not in your RStudio project folder, give the folder too,
+#'   such as `"templates/island-health.potx"`.
 #' @param deck_title,deck_subtitle Optional text for a title slide at the
 #'   start. With no `deck_title`, the deck starts at the first figure.
 #' @param layout Name of the template layout to use for the figure slides.
 #'   By default, the first of "Text + Chart" (the Island Health template),
 #'   "Title and Content" and "Title Only" that the template has.
-#'   [officer::layout_summary()] lists a template's layouts.
+#'   A name the template does not have stops with a list of the ones it has.
 #' @param text_scale How much larger text, lines and points are drawn than the
 #'   theme sets, for every figure. By default this is 1.75, as in the PHS
 #'   presets of [islh_save_plot()], or less for a crowded or narrow figure.
@@ -334,7 +336,10 @@ islh_pptx_deck <- function(
   call = rlang::caller_env()
 ) {
   if (!is.character(filename) || length(filename) != 1L || is.na(filename)) {
-    .islh_abort("{.arg filename} must be one file path.", call = call)
+    .islh_abort(
+      "{.arg filename} must be one file name, in quotes.",
+      call = call
+    )
   }
   if (tolower(tools::file_ext(filename)) != "pptx") {
     .islh_abort("{.arg filename} must end in {.file .pptx}.", call = call)
@@ -344,7 +349,10 @@ islh_pptx_deck <- function(
     .islh_abort("The folder {.file {folder}} does not exist.", call = call)
   }
   if (!is.character(template) || length(template) != 1L || is.na(template)) {
-    .islh_abort("{.arg template} must be one file path.", call = call)
+    .islh_abort(
+      "{.arg template} must be one file name, in quotes.",
+      call = call
+    )
   }
   if (!tolower(tools::file_ext(template)) %in% c("potx", "pptx")) {
     .islh_abort(
@@ -356,8 +364,8 @@ islh_pptx_deck <- function(
     .islh_abort(
       c(
         "The template {.file {template}} does not exist.",
-        i = "Save a copy of the Island Health PowerPoint template on your
-             computer and give its path."
+        i = "Save a copy of the Island Health PowerPoint template in your
+             RStudio project folder, and check the file name."
       ),
       call = call
     )
@@ -459,8 +467,9 @@ islh_pptx_deck <- function(
     if (!is.character(one) || length(one) != 1L || is.na(one)) {
       .islh_abort(
         c(
-          "{.arg figure} must be a plot or the path to a PNG.",
-          i = "Save the PNG with {.fn islh_save_plot}."
+          "{.arg figure} must be a plot, or the file name of a saved figure
+           ending in {.file .png}.",
+          i = "Save a figure with {.fn islh_save_plot}."
         ),
         call = call
       )

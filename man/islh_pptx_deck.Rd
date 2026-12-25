@@ -21,7 +21,9 @@ islh_pptx_deck(
 \item{slides}{A list of slides from \code{\link[=islh_slide]{islh_slide()}}, in order. An item can
 also be a plot that has a title.}
 
-\item{template}{Path to the PowerPoint template, a \code{.potx} or \code{.pptx} file.}
+\item{template}{File name of the PowerPoint template, ending in \code{.potx} or
+\code{.pptx}. If it is not in your RStudio project folder, give the folder too,
+such as \code{"templates/island-health.potx"}.}
 
 \item{deck_title, deck_subtitle}{Optional text for a title slide at the
 start. With no \code{deck_title}, the deck starts at the first figure.}
@@ -29,7 +31,7 @@ start. With no \code{deck_title}, the deck starts at the first figure.}
 \item{layout}{Name of the template layout to use for the figure slides.
 By default, the first of "Text + Chart" (the Island Health template),
 "Title and Content" and "Title Only" that the template has.
-\code{\link[officer:layout_summary]{officer::layout_summary()}} lists a template's layouts.}
+A name the template does not have stops with a list of the ones it has.}
 
 \item{text_scale}{How much larger text, lines and points are drawn than the
 theme sets, for every figure. By default this is 1.75, as in the PHS

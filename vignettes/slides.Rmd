@@ -393,6 +393,12 @@ Describe each slide with `islh_slide()`, and `islh_pptx_deck()` builds the
 deck from your copy of the Island Health PowerPoint template. You do not need
 to save the figures or work out any positions.
 
+Before you start, save the template in your RStudio project folder. Its file
+name ends in `.potx`, which is how PowerPoint marks a template. The finished
+deck appears in the same folder: click it in the **Files** pane to open it in
+PowerPoint. If a package is missing, the function stops and tells you which one
+to install.
+
 First, make the figures and a number tile:
 
 ```{r deck-figures, eval=FALSE}
