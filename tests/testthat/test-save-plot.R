@@ -57,3 +57,29 @@ test_that("islh_save_plot checks text_scale", {
   expect_error(islh_save_plot("f.png", plot, text_scale = 0), "0.5 to 4")
   expect_error(islh_save_plot("f.png", plot, scaling = 2), "text_scale")
 })
+
+test_that("saving a crowded figure too short says what would fit", {
+  trends <- islh_example_trends()
+  areas <- subset(trends, area_level != "HSDA")
+  for (layout in c("dumbbell", "small_multiples")) {
+    plot <- islh_trend_plot(areas, layout = layout, title = "Areas")
+    expect_warning(
+      .islh_check_layout_height(plot, height = 6, text_scale = 1.75),
+      "text_scale = 1"
+    )
+    expect_no_warning(
+      .islh_check_layout_height(plot, height = 6, text_scale = 1.3)
+    )
+  }
+  # Ordinary figures suit every preset.
+  hsda <- islh_trend_plot(
+    subset(trends, area_level != "LHA"),
+    title = "Regions"
+  )
+  expect_no_warning(
+    .islh_check_layout_height(hsda, height = 6, text_scale = 1.75)
+  )
+  expect_no_warning(
+    .islh_check_layout_height(ggplot2::ggplot(), height = 2, text_scale = 1.75)
+  )
+})

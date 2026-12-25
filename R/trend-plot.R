@@ -473,7 +473,18 @@ islh_trend_plot <- function(
       hsda_spotlight = 500 * base_size / 13,
       560 * base_size / 13
     )
-    return(.islh_layout_width(plot, needed))
+    n_subjects <- sum(
+      styles$role != "comparator" & styles$level %in% df$.group
+    )
+    height <- switch(
+      layout,
+      dumbbell = ,
+      sparkbar = 115 + 13.2 * n_subjects,
+      small_multiples = 60 + 80 * .islh_small_multiples_rows(n_subjects),
+      hsda = 60 + 80 * .islh_n_hsda(styles)
+    )
+    plot <- .islh_layout_width(plot, needed)
+    return(.islh_layout_height(plot, height, base_size))
   }
 
   # Panels -------------------------------------------------------------------
@@ -740,12 +751,13 @@ islh_trend_plot <- function(
       ),
       linewidth = 0.3
     ) +
+    # The space keeps a label off its point at any figure width.
     ggplot2::geom_text(
       data = ends,
       ggplot2::aes(
         x = .data$.label_x,
         y = .data$.label_y,
-        label = .data$.label,
+        label = paste0(" ", .data$.label),
         colour = I(.data$.text_colour)
       ),
       hjust = 0,
@@ -790,7 +802,16 @@ islh_trend_plot <- function(
       ggplot2::facet_wrap(ggplot2::vars(.data$.panel), ncol = n_cols)
   }
   needed <- n_cols * (label_width + 18 + 110 * base_size / 13) + 50
-  .islh_layout_width(plot, needed)
+  plot <- .islh_layout_width(plot, needed)
+  .islh_label_height(
+    plot,
+    ends$.label_y,
+    ends$.panel,
+    gap = gap,
+    panels_height = panel_height * n_rows,
+    base_size = base_size,
+    title = !is.null(title)
+  )
 }
 
 # Names as end labels, rows and panel titles write them. A group that shares a
@@ -851,6 +872,51 @@ islh_trend_plot <- function(
 # hold it. An attribute survives `+` and `&`.
 .islh_layout_width <- function(plot, points) {
   attr(plot, "islh_layout_width") <- points
+  plot
+}
+
+# Records the height, in points before text scaling, that a crowded figure
+# needs below its title: rows of areas or panels, whose labels run into each
+# other in less. `points` is for 13-point text. Figures that suit any height
+# record nothing. The title's own height is kept beside it, because a slide
+# deck moves the title off the figure.
+.islh_layout_height <- function(plot, points, base_size) {
+  if (!is.null(points)) {
+    attr(plot, "islh_layout_height") <- c(
+      body = points * base_size / 13,
+      title = .islh_title_height(base_size)
+    )
+  }
+  plot
+}
+
+.islh_title_height <- function(base_size) {
+  base_size * 1.3 * 1.5
+}
+
+# The same for end labels that had to be moved apart. They were spaced for a
+# plot about 300 points tall (see .islh_panel_height()), with a little room to
+# spare: they still clear each other when the panels are a tenth shorter.
+.islh_label_height <- function(
+  plot,
+  y,
+  panel,
+  gap,
+  panels_height,
+  base_size,
+  title
+) {
+  closest <- vapply(
+    split(y, as.character(panel)),
+    function(at) if (length(at) > 1L) min(diff(sort(at))) else Inf,
+    numeric(1)
+  )
+  if (length(closest) > 0L && min(closest) <= gap * 1.05) {
+    attr(plot, "islh_layout_height") <- c(
+      body = 300 - 0.1 * panels_height - title * .islh_title_height(base_size),
+      title = .islh_title_height(base_size)
+    )
+  }
   plot
 }
 

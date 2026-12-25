@@ -13,6 +13,7 @@ islh_stat_callout(
   format = NULL,
   per = NULL,
   unit = NULL,
+  highlight = c("value", "difference"),
   higher_is = c("neutral", "better", "worse"),
   base_size = 13,
   width = NULL
@@ -47,6 +48,11 @@ percentages. From a data frame, its \code{per} column.}
 
 \item{unit}{Optional unit under the number, such as \code{"per 100,000"}. For a
 rate from a data frame it defaults to the rate's scale.}
+
+\item{highlight}{What to show in large type: \code{"value"}, or \code{"difference"}
+for the comparison, such as "19\%" over "higher than BC". The difference suits a tile
+beside a figure that already shows the values. It needs \code{reference} and
+\code{direction}.}
 
 \item{higher_is}{\code{"neutral"}, \code{"better"} or \code{"worse"}. Sets the arrow's
 colour.}

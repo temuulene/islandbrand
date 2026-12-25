@@ -57,7 +57,7 @@ test_that("islh_trend_plot() fixes comparator colours and labels line ends", {
     logical(1)
   ))]]
   expect_setequal(
-    text$label,
+    trimws(text$label),
     c("Island Health: 534.4", "BC: 448.4")
   )
   # Official names remain available on demand.
@@ -68,7 +68,7 @@ test_that("islh_trend_plot() fixes comparator colours and labels line ends", {
     logical(1)
   ))]]
   expect_setequal(
-    off_text$label,
+    trimws(off_text$label),
     c("Island Health: 534.4", "British Columbia: 448.4")
   )
   expect_true(all(.islh_contrast_ratio(text$colour, "#FFFFFF") >= 4.5))
@@ -273,7 +273,7 @@ test_that("islh_trend_plot() handles period labels, percentages and CI modes", {
   )
   plot <- islh_trend_plot(data, format = "percent")
   text <- ggplot2::layer_data(plot, 4)
-  expect_setequal(text$label, c("Island Health: 73%", "BC: 65%"))
+  expect_setequal(trimws(text$label), c("Island Health: 73%", "BC: 65%"))
   expect_error(
     islh_trend_plot(transform(data, value = value * 100), format = "percent"),
     "divide them"

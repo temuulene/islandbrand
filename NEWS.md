@@ -1,5 +1,25 @@
 # islandbrand (development version)
 
+* New `islh_pptx_deck()` and `islh_slide()` build a slide deck in the format of
+  the population health status (PHS) update. Each slide has its key message as
+  the title, one or two figures, and boxes beside them for number callouts and
+  a short message. A footer holds the section name and slide number. Slides can
+  also have alternative text and speaker notes. All the words stay editable in
+  PowerPoint, and `islh_deck_style()` changes the colours, sizes and widths of
+  the whole deck. Every figure is drawn to fit its space in your PowerPoint
+  template, so nothing is stretched.
+* `islh_stat_callout()` can lead with the comparison: `highlight = "difference"`
+  shows "19%" over "higher than BC". It also writes alternative text.
+* `islh_trend_plot()` leaves a little more space between a line's last point and
+  its label.
+* `islh_pptx_place()` accepts `&`, `<` and quotation marks in `alt` with every
+  version of officer. Versions before 0.7.9 stopped with an error.
+* `islh_bar_compare()` no longer cuts off the longest bar's label on a narrow
+  figure.
+* `islh_save_plot()` warns when a crowded figure is saved too short, and says
+  what text size or height would fit. The row layouts of `islh_trend_plot()`
+  with all 14 local health areas printed names over each other at the PHS
+  presets.
 * New `islh_stack_bars()` stacks counts, with each count inside its segment
   and the total at the end of the bar. Use it when readers need the totals as
   well as the split. It takes up to four categories, and leaves out a bar's

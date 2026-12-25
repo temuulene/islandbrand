@@ -938,6 +938,11 @@
     )
 }
 
+# Rows of the small multiples grid, about twice as many columns as rows.
+.islh_small_multiples_rows <- function(n) {
+  if (n <= 3L) 1L else ceiling(sqrt(n / 2))
+}
+
 # 3. Clean Small Multiples (redesigned, two-line strip headers) ---------------
 
 .islh_trend_small_multiples <- function(
@@ -968,8 +973,7 @@
   subjects <- parts$subjects
 
   n <- length(subjects)
-  n_rows <- if (n <= 3L) 1L else ceiling(sqrt(n / 2))
-  n_cols <- ceiling(n / n_rows)
+  n_cols <- ceiling(n / .islh_small_multiples_rows(n))
 
   y_vals <- c(df$.y, if (band) c(df$.lower, df$.upper), target$finite)
   use_zero <- .islh_resolve_zero(zero, y_vals, call = call)

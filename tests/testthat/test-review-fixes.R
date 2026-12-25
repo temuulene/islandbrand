@@ -477,3 +477,39 @@ test_that("islh_stat_callout() writes tiny non-zero differences as Less than 0.1
   )
   expect_equal(note_of(pct_tile), "Less than 0.1 points higher than BC (50%)")
 })
+
+test_that("a callout can lead with the difference", {
+  parts <- function(...) {
+    plot <- islh_stat_callout(
+      ...,
+      reference_label = "BC",
+      highlight = "difference"
+    )
+    callout <- attr(plot, "islh_callout")
+    c(callout$number, callout$unit, callout$note)
+  }
+  expect_equal(
+    parts(534.4, reference = 448.4, direction = "higher", unit = "per 100,000"),
+    c("19%", "higher than BC", "534.4 vs 448.4 per 100,000")
+  )
+  expect_equal(
+    parts(0.732, reference = 0.653, direction = "higher", format = "percent"),
+    c("7.9 points", "higher than BC", "73% vs 65%")
+  )
+  expect_equal(
+    parts(534.4, reference = 200, direction = "higher")[1:2],
+    c("2.7 times", "the value for BC")
+  )
+  expect_equal(
+    parts(534.4, reference = 530, direction = "similar")[1:2],
+    c("Similar", "to BC")
+  )
+  expect_equal(
+    parts(1, reference = 0, direction = "higher")[1:2],
+    c("Higher", "than BC")
+  )
+  expect_error(
+    islh_stat_callout(534.4, highlight = "difference"),
+    "needs"
+  )
+})

@@ -27,6 +27,8 @@
 #' @return `x`, with the figure added to its current slide, invisibly, so
 #'   calls can be piped.
 #'
+#' @seealso [islh_pptx_deck()] to build a whole deck from a list of figures.
+#'
 #' @examples
 #' \dontshow{.islh_example_font <- get0("font", getFromNamespace(".islh_state", "islandbrand"), inherits = FALSE)
 #' assign("font", "", envir = getFromNamespace(".islh_state", "islandbrand"))}
@@ -146,7 +148,7 @@ islh_pptx_place <- function(
       image,
       width = size$width,
       height = size$height,
-      alt = alt
+      alt = .islh_officer_alt(alt)
     ),
     location = officer::ph_location(
       left = left,
@@ -338,4 +340,22 @@ islh_pptx_place <- function(
 
 .islh_inches <- function(x) {
   formatC(x, format = "f", digits = 2)
+}
+
+# Text that is safe inside a slide's XML.
+.islh_escape_xml <- function(x) {
+  x <- gsub("&", "&amp;", x, fixed = TRUE)
+  x <- gsub("<", "&lt;", x, fixed = TRUE)
+  x <- gsub(">", "&gt;", x, fixed = TRUE)
+  gsub("\"", "&quot;", x, fixed = TRUE)
+}
+
+# Before 0.7.9, officer stopped with an error when alternative text held an
+# `&`, a `<` or a double quotation mark. Newer versions escape it themselves,
+# and would do so twice if it were done here too.
+.islh_officer_alt <- function(
+  alt,
+  version = utils::packageVersion("officer")
+) {
+  if (version < "0.7.9") .islh_escape_xml(alt) else alt
 }

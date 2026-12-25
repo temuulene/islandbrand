@@ -398,14 +398,177 @@ Small multiples of 14 LHAs need the width of `"phs_wide"`.
 `islh_save_plot()` warns when a figure is saved too narrow for its layout,
 such as 14 panels at `"phs_third"`, and says what width would fit.
 
-`islh_pptx_place()` can put the figure on the slide for you. It works with the
-officer package, which reads and writes PowerPoint files. Open the PHS template
-with `read_pptx()`, add a slide, then name the frame that the figure goes in:
+Fourteen rows of names also need smaller text to fit the height of the deck
+presets. When you save the `"dumbbell"`, `"sparkbar"`, `"small_multiples"` or
+`"hsda"` layout for the deck, add `text_scale = 1.3`:
+
+```{r save-lha, eval=FALSE}
+plot <- islh_trend_plot(lha, layout = "dumbbell")
+islh_save_plot(
+  "figures/trend-lha.png",
+  plot,
+  preset = "phs_wide",
+  text_scale = 1.3
+)
+```
+
+## Building a whole deck
+
+The slides of the PHS update share one format:
+
+- The title is the key message, in plain words. A line under it says what the
+  figure measures.
+- One figure fills the left of the slide, or two at most sit side by side.
+- A number callout beside the figure points out the main result or difference.
+- One short message, in a coloured box, says what the title does not.
+- The section's name is small, at the bottom right.
+- Speaker notes hold a short script, then the data sources and cautions.
+
+Describe each slide with `islh_slide()`, and `islh_pptx_deck()` builds the
+deck from your copy of the Island Health PowerPoint template. You do not need
+to save the figures or work out any positions.
+
+Before you start, save the template in your RStudio project folder. Its file
+name ends in `.potx`, which is how PowerPoint marks a template. The finished
+deck appears in the same folder: click it in the **Files** pane to open it in
+PowerPoint. If a package is missing, the function stops and tells you which one
+to install.
+
+First, make the figures and a number tile:
+
+```{r deck-figures, eval=FALSE}
+both <- subset(trends, area %in% c("Island Health", "British Columbia"))
+hsda <- subset(trends, area_level != "LHA")
+latest <- subset(hsda, period == 2024)
+
+island <- latest$value[latest$area == "Island Health"]
+bc <- latest$value[latest$area == "British Columbia"]
+
+island_tile <- islh_stat_callout(
+  island,
+  reference = bc,
+  direction = "higher",
+  label = "Island Health, 2024",
+  reference_label = "BC",
+  unit = "per 100,000",
+  highlight = "difference"
+)
+```
+
+`highlight = "difference"` puts the comparison in large type, since the figure
+already shows the two rates. Leave it out to put the rate in large type.
+
+Then list the slides in order, and build the deck:
+
+```{r deck, eval=FALSE}
+slides <- list(
+  islh_slide(
+    islh_trend_plot(both),
+    title = "Island Health stays above the provincial rate",
+    subtitle = "Rate per 100,000 people, 2015 to 2024",
+    message = "The gap has not closed in ten years.",
+    callout = island_tile,
+    section = "Population health overview",
+    notes = c(
+      "Rates dipped in 2020 and 2021, then rose past their earlier level.",
+      "Source: simulated data."
+    ),
+    alt = "Two lines, 2015 to 2024. Island Health is above BC every year."
+  ),
+  islh_slide(
+    list(
+      islh_trend_plot(hsda, title = "Rate per 100,000 by region"),
+      islh_bar_compare(latest, title = "Rate per 100,000, 2024")
+    ),
+    title = "Rates are highest in Central Island",
+    message = "South Island is the only region close to the provincial rate.",
+    section = "Population health overview"
+  ),
+  islh_slide(
+    islh_trend_plot(lha, layout = "dumbbell"),
+    title = "Rates rose in every local health area",
+    subtitle = "Rate per 100,000 people",
+    section = "Local health areas"
+  )
+)
+
+islh_pptx_deck(
+  "rates-update.pptx",
+  slides,
+  template = "island-health-template.potx",
+  deck_title = "Rates in Island Health",
+  deck_subtitle = "2015 to 2024"
+)
+```
+
+What you give a slide decides how it is laid out:
+
+| You give | The slide shows |
+|---|---|
+| One figure | The figure across the whole slide |
+| Two figures | The figures side by side, each with its own title above it |
+| A `message` | The message in a box across the bottom |
+| A `callout` | The callout in a column on the right |
+| Both | The callout on the right, with the message below it |
+
+To make your own deck, copy the two chunks above and change them one slide at a
+time:
+
+| To change | Edit |
+|---|---|
+| The words on a slide | The text in quotes in that `islh_slide()` |
+| The order of the slides | The order of the list |
+| A figure | The function that draws it, as in the sections above |
+| Colours, text sizes and widths on every slide | Add `style = islh_deck_style()` to `islh_pptx_deck()` |
+| What sits beside a figure | Add or remove `callout` and `message` |
+
+For example, this style gives the whole deck green message boxes, larger titles
+and a wider column. Use it in place of the last step above:
+
+```{r deck-style, eval=FALSE}
+islh_pptx_deck(
+  "rates-update-green.pptx",
+  slides,
+  template = "island-health-template.potx",
+  style = islh_deck_style(
+    message_colour = islh_hex("fern", 30),
+    title_size = 34,
+    column_width = 0.33
+  )
+)
+```
+
+The help page `?islh_deck_style` lists everything you can change.
+
+A few things to know:
+
+- **Last changes in PowerPoint.** Titles, messages, callouts and the footer are
+  ordinary text boxes, so anyone can edit, move or recolour them. Figures are
+  pictures: change those in R.
+- **Building again starts over.** The function stops if the file already
+  exists. Add `overwrite = TRUE` to replace it, which loses any changes you made
+  in PowerPoint.
+- **Numbers** in a callout should come from your data, as they do here, so that
+  the callout always agrees with the figure. For two callouts, give `callout` a
+  list.
+- **Alternative text** in `alt` is read aloud by screen readers. Say what the
+  figure shows. Without it, the figure's title or the slide's title is used.
+- **Text size** is set for you. A crowded figure gets smaller text so that its
+  labels do not overlap, and a message tells you when that text is small
+  enough to be hard to read. Two figures also have smaller text than one.
+- **Messages** all use the size that the longest one needs. If they look
+  small, shorten the longest.
+
+## Adding a figure to a deck you already have
+
+`islh_pptx_place()` puts one saved figure on a slide. It works with the
+officer package, which reads and writes PowerPoint files. Open the deck with
+`read_pptx()`, add a slide, then name the frame that the figure goes in:
 
 ```{r pptx, eval=FALSE}
 library(officer)
 
-deck <- read_pptx("phs-template.pptx")
+deck <- read_pptx("phs-update.pptx")
 deck <- add_slide(deck, layout = "Title and Content")
 deck <- islh_pptx_place(
   deck,
@@ -413,7 +576,7 @@ deck <- islh_pptx_place(
   frame = "Content Placeholder 2",
   alt = "Rates by HSDA, 2015 to 2024"
 )
-print(deck, target = "phs-update.pptx")
+print(deck, target = "phs-update-new.pptx")
 ```
 
 `layout_properties(deck)` lists the frame names in a template.

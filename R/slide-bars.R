@@ -236,7 +236,14 @@ islh_bar_compare <- function(
     ) +
     theme_islh(base_size = base_size, grid = if (horizontal) "x" else "y")
   if (horizontal) {
-    plot <- plot + ggplot2::coord_flip(clip = "off")
+    # The space past the longest bar shrinks with the figure, but its label
+    # does not. Room at the edge keeps the label whole on a narrow figure.
+    label_width <- max(.islh_text_width_pt(unique(df$.label), label_pt))
+    plot <- plot +
+      ggplot2::coord_flip(clip = "off") +
+      ggplot2::theme(
+        plot.margin = ggplot2::margin(6, max(10, 0.7 * label_width), 6, 6)
+      )
   } else {
     plot <- plot + ggplot2::coord_cartesian(clip = "off")
   }
@@ -717,7 +724,16 @@ islh_season_plot <- function(
     ) +
     theme_islh(base_size = base_size) +
     ggplot2::theme(plot.margin = ggplot2::margin(6, label_width + 12, 6, 6))
-  plot
+  .islh_label_height(
+    plot,
+    ends$.label_y,
+    # Labels of seasons that end far apart are never beside each other.
+    round(ends$.xpos / (0.1 * x_span)),
+    gap = gap,
+    panels_height = panel_height,
+    base_size = base_size,
+    title = !is.null(title)
+  )
 }
 
 #' Draw 100% stacked bars of shares
