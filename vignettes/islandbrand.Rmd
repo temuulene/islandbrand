@@ -63,8 +63,16 @@ without GitHub access.
 
 ## A complete first example
 
-The package includes a small data set so every example can run without a
-network connection.
+Load the package and run `islh_setup()`, which applies the Island Health theme
+to your plots:
+
+```{r load, eval=FALSE}
+library(islandbrand)
+islh_setup()
+```
+
+The package includes a small data set, so you can run every example without an
+internet connection:
 
 ```{r example-data}
 counts <- islh_example_data()

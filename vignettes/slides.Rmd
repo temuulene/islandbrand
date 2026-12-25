@@ -274,30 +274,21 @@ islh_age_sex_bars(rates, title = "Rates rise with age in both sexes")
 ## Seasons
 
 `islh_season_plot()` draws one line for each season. It needs the week of the
-season, the season and the count. In this example, `seasons` holds simulated
-counts for five seasons, and the latest one stops at week 15:
+season, the season and the count. The latest season is dark blue. Here it stops
+at week 7, because the season is still under way:
 
-```{r season-data, include=FALSE}
-seasons <- expand.grid(
-  season_week = 1:30,
-  season = c("2021-22", "2022-23", "2023-24", "2024-25", "2025-26")
+```{r seasons, fig.alt="Three seasons of weekly counts by week of season. The two earlier seasons are grey, with peaks of 52 and 63. The current 2025-26 season is a heavy dark blue line that is above both in every week so far and reaches 88 cases by week 7."}
+seasons <- data.frame(
+  season = rep(c("2023-24", "2024-25", "2025-26"), times = c(12, 12, 7)),
+  season_week = c(1:12, 1:12, 1:7),
+  value = c(
+    4, 7, 12, 20, 33, 47, 52, 44, 31, 19, 11, 6,
+    5, 6, 9, 14, 22, 35, 51, 63, 58, 40, 24, 13,
+    6, 10, 18, 31, 50, 72, 88
+  )
 )
-peak <- c(10, 14, 18, 12, 16)[as.integer(seasons$season)]
-seasons$value <- round(
-  peak * 10 * exp(-((seasons$season_week - peak) / 5)^2) + 5
-)
-seasons <- subset(seasons, season != "2025-26" | season_week <= 15)
-```
 
-```{r season-head}
-head(seasons)
-```
-
-```{r seasons, fig.alt="Five seasons of weekly counts by week of season. Four earlier seasons are grey; the current 2025-26 season is a heavy dark blue line that reaches 159 cases by week 15."}
-islh_season_plot(
-  seasons,
-  title = "Week 15 is higher this season than in the last four"
-)
+islh_season_plot(seasons, title = "This season is ahead of the last two")
 ```
 
 ## Shares

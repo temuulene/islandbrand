@@ -15,10 +15,6 @@ library(islandbrand)
 If your project has an `R/island-health-ggplot-theme.R` in it, it came from a
 starter-kit ZIP. This is how to move it to the package.
 
-```{r installed-version}
-islh_version()
-```
-
 ## What changes
 
 The function names you used stay the same. What changes is where they come
@@ -52,6 +48,12 @@ islandbrand::islh_install_deps("docx") # or "html", or "both"
 No Rtools, Git or GitHub account is needed. The
 [README](https://github.com/temuulene/islandbrand#installing) covers a
 specific version and installing from a release file without GitHub access.
+
+To see which version you have:
+
+```{r installed-version}
+islandbrand::islh_version()
+```
 
 ## Move a project, safely
 
