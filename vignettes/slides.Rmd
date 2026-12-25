@@ -472,10 +472,10 @@ What you give a slide decides how it is laid out:
 | You give | The slide shows |
 |---|---|
 | One figure | The figure across the whole slide |
-| One figure with a `callout`, a `message` or both | The figure on the left, with the callout and the message in a column on the right |
 | Two figures | The figures side by side, each with its own title above it |
-| Two figures with a `message` | The same, with the message across the bottom |
-| Two figures with a `callout` | The same, with the callout on the right |
+| A `message` | The message in a box across the bottom |
+| A `callout` | The callout in a column on the right |
+| Both | The callout on the right, with the message below it |
 
 To make your own deck, copy the two chunks above and change them one slide at a
 time:

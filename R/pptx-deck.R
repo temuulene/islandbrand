@@ -19,10 +19,10 @@
 #' | You give | The slide shows |
 #' |---|---|
 #' | One figure | The figure across the whole slide |
-#' | One figure with a `callout`, a `message` or both | The figure on the left, and a column of boxes on the right |
 #' | Two figures | The figures side by side |
-#' | Two figures with a `message` | The figures side by side, with the message across the bottom |
-#' | Two figures with a `callout` | The figures side by side, and the column on the right |
+#' | A `message` | The message in a box across the bottom |
+#' | A `callout` | The callout in a column on the right |
+#' | Both | The callout on the right, with the message below it |
 #'
 #' @param figure A plot, or a list of two plots to show side by side. The
 #'   file name of a figure saved with [islh_save_plot()] also works, such as
@@ -814,6 +814,14 @@ islh_pptx_deck <- function(
     list(label = title_row$ph_label, ph = title_row$ph),
     .islh_deck_title_style(x, layout, title_row$ph_label)
   )
+  # PowerPoint's outline, its accessibility checker and screen readers look for
+  # a real title. Where the layout has only ordinary text, the slide gets one
+  # that looks the same.
+  if (!title_row$type %in% c("title", "ctrTitle")) {
+    title$label <- "Title"
+    title$ph <- '<p:ph type="title"/>'
+    title$styled <- TRUE
+  }
 
   size <- officer::slide_size(x)
   list(
@@ -832,7 +840,7 @@ islh_pptx_deck <- function(
 # Whether a layout's title is in capitals and how far its letters are spaced,
 # which both make it wider. A layout that cannot be read counts as plain.
 .islh_deck_title_style <- function(x, layout, label) {
-  plain <- list(caps = FALSE, spacing = 0, size = NA_real_)
+  plain <- list(caps = FALSE, spacing = 0, size = NA_real_, bold = TRUE)
   tryCatch(
     {
       layouts <- x$slideLayouts$get_metadata()
@@ -853,7 +861,8 @@ islh_pptx_deck <- function(
       list(
         caps = identical(xml2::xml_attr(style, "cap"), "all"),
         spacing = if (is.na(spacing)) 0 else spacing,
-        size = as.numeric(xml2::xml_attr(style, "sz")) / 100
+        size = as.numeric(xml2::xml_attr(style, "sz")) / 100,
+        bold = !identical(xml2::xml_attr(style, "b"), "0")
       )
     },
     error = function(cnd) plain
@@ -944,7 +953,7 @@ islh_pptx_deck <- function(
   message <- NULL
   cards <- list()
 
-  if (n_callouts > 0L || (has_message && n == 1L)) {
+  if (n_callouts > 0L) {
     # A column on the right, narrower beside two figures. Its boxes share the
     # figure's height, so both sides of the slide end on the same line.
     column <- area
@@ -961,14 +970,11 @@ islh_pptx_deck <- function(
       message <- column
       message$height <- each
       message <- .islh_deck_fit(slide$message, message, message_size, spec)
-      if (n_callouts > 0L) {
-        # A longer message takes room from the callouts, down to 1.4 inches.
-        most <- column$height - n_callouts * (1.4 * grow + space)
-        message$height <- max(each, min(message$needs, most))
-        message$top <- column$top + column$height - message$height
-      }
-      each <- (column$height - message$height - n_callouts * space) /
-        max(n_callouts, 1L)
+      # A longer message takes room from the callouts, down to 1.4 inches.
+      most <- column$height - n_callouts * (1.4 * grow + space)
+      message$height <- max(each, min(message$needs, most))
+      message$top <- column$top + column$height - message$height
+      each <- (column$height - message$height) / n_callouts - space
     }
     cards <- lapply(seq_len(n_callouts), function(i) {
       card <- column
@@ -977,8 +983,8 @@ islh_pptx_deck <- function(
       card
     })
   } else if (has_message) {
-    # Two figures leave no column, so the message runs below them, in two
-    # lines at most.
+    # A message on its own runs below the figures, in two lines at most. In
+    # the column it would be one large block of colour.
     message <- area
     message$height <- 2 * .islh_line_height(22 * grow) + 0.3 * grow
     message <- .islh_deck_fit(slide$message, message, message_size, spec)
@@ -1071,29 +1077,32 @@ islh_pptx_deck <- function(
     note = callout$note
   )
   text <- text[!vapply(text, is.null, logical(1))]
-  # Large type first shrinks to fit one line, and then everything shrinks to
-  # fit the height.
+  # Large type shrinks first, to fit one line and then the height. Small type
+  # is hard to read any smaller, so it shrinks last.
   inset <- 0.4 * grow
   room <- (card$width - inset) * 72
   size[["number"]] <- size[["number"]] *
     min(1, room / .islh_text_width_pt(number, size[["number"]]))
-  fits <- function(scale) {
+  fits <- function(size) {
     lines <- vapply(
       names(text),
       function(part) {
         if (part == "number") {
           return(1L)
         }
-        .islh_deck_lines(text[[part]], size[[part]] * scale, card, inset)
+        .islh_deck_lines(text[[part]], size[[part]], card, inset)
       },
       integer(1)
     )
-    height <- sum(lines * .islh_line_height(size[names(text)] * scale))
+    height <- sum(lines * .islh_line_height(size[names(text)]))
     height + inset / 2 <= card$height
   }
-  scales <- seq(1, 0.6, by = -0.05)
-  scale <- c(scales[vapply(scales, fits, logical(1))], 0.6)[1]
-  size <- size * scale
+  while (!fits(size) && size[["number"]] > 32 * grow) {
+    size[["number"]] <- size[["number"]] - grow
+  }
+  while (!fits(size) && size[["note"]] > 9 * grow) {
+    size <- size * 0.96
+  }
 
   ink <- .islh_deck_text_on(spec$style$callout_colour)
   grey <- if (ink == "#FFFFFF") ink else islh_hex("grey", 25)
@@ -1104,8 +1113,9 @@ islh_pptx_deck <- function(
       if (!is.null(callout$arrow)) {
         list(run(
           paste0(callout$arrow, " "),
-          size[["number"]] * 0.6,
-          if (ink == "#FFFFFF") ink else callout$arrow_colour
+          size[["number"]] * 0.9,
+          if (ink == "#FFFFFF") ink else callout$arrow_colour,
+          raise = TRUE
         ))
       },
       list(run(callout$number, size[["number"]], ink, bold = TRUE))
@@ -1320,7 +1330,10 @@ islh_pptx_deck <- function(
   size = NULL,
   colour = NULL,
   bold = FALSE,
-  field = FALSE
+  field = FALSE,
+  caps = FALSE,
+  spacing = 0,
+  raise = FALSE
 ) {
   if (is.null(text)) {
     return(NULL)
@@ -1335,6 +1348,10 @@ islh_pptx_deck <- function(
     '><a:rPr lang="en-CA"',
     if (!is.null(size)) sprintf(' sz="%d"', round(size * 100)),
     if (bold) ' b="1"',
+    if (caps) ' cap="all"',
+    if (spacing > 0) sprintf(' spc="%d"', round(spacing * 100)),
+    # Raised text is also drawn at two thirds of its size.
+    if (raise) ' baseline="14000"',
     ">",
     if (!is.null(colour)) {
       sprintf(
@@ -1362,7 +1379,18 @@ islh_pptx_deck <- function(
     placeholder = box$ph,
     body = paste0(
       "<a:bodyPr><a:noAutofit/></a:bodyPr><a:lstStyle/><a:p>",
-      .islh_deck_run(text, size),
+      if (isTRUE(box$styled)) {
+        .islh_deck_run(
+          text,
+          size,
+          islh_hex("blue", 20),
+          bold = box$bold,
+          caps = box$caps,
+          spacing = box$spacing
+        )
+      } else {
+        .islh_deck_run(text, size)
+      },
       "</a:p>"
     )
   )

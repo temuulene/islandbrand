@@ -57,10 +57,10 @@ sizes or positions to work out.
 The layout follows from what you give:\tabular{ll}{
    You give \tab The slide shows \cr
    One figure \tab The figure across the whole slide \cr
-   One figure with a \code{callout}, a \code{message} or both \tab The figure on the left, and a column of boxes on the right \cr
    Two figures \tab The figures side by side \cr
-   Two figures with a \code{message} \tab The figures side by side, with the message across the bottom \cr
-   Two figures with a \code{callout} \tab The figures side by side, and the column on the right \cr
+   A \code{message} \tab The message in a box across the bottom \cr
+   A \code{callout} \tab The callout in a column on the right \cr
+   Both \tab The callout on the right, with the message below it \cr
 }
 }
 \examples{

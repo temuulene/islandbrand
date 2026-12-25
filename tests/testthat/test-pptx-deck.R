@@ -189,12 +189,13 @@ test_that("a callout and a message fill a column beside the figure", {
   expect_match(xml, 'type="slidenum"', fixed = TRUE)
 })
 
-test_that("a message alone, and two callouts, also fit beside a figure", {
+test_that("a message alone, and two callouts, also fit", {
   skip_if_no_deck()
   alone <- build_slide(titled("Rates rose"), message = "The gap is open.")
   expect_tidy(alone)
-  expect_gt(alone$offx[3], alone$offx[2] + alone$cx[2])
-  expect_equal(alone$cy[3], alone$cy[2], tolerance = 0.01)
+  # Across the bottom, under a figure as wide as the slide allows.
+  expect_equal(alone$cx[2:3], c(8.8, 8.8), tolerance = 0.01)
+  expect_gt(alone$offy[3], alone$offy[2] + alone$cy[2])
 
   two <- build_slide(
     titled("Rates rose"),
@@ -209,13 +210,18 @@ test_that("a message alone, and two callouts, also fit beside a figure", {
 test_that("a callout's text shrinks to fit its card", {
   callout <- attr(tile(), "islh_callout")
   spec <- list(grow = 1, style = islh_deck_style())
-  size <- function(card) {
-    number <- .islh_deck_card(callout, card, spec)[[2]]
-    as.numeric(sub('.*sz="([0-9]+)".*', "\\1", number[[2]])) / 100
+  size <- function(card, part = 2) {
+    text <- .islh_deck_card(callout, card, spec)[[part]]
+    text <- text[[length(text)]]
+    as.numeric(sub('.*sz="([0-9]+)".*', "\\1", text)) / 100
   }
-  expect_gt(size(list(width = 3.5, height = 4)), 48)
-  expect_lt(size(list(width = 3.5, height = 1.4)), 48)
-  expect_lt(size(list(width = 1.8, height = 4)), 48)
+  expect_equal(size(list(width = 3.5, height = 4)), 54)
+  expect_lt(size(list(width = 1.8, height = 4)), 54)
+  # The large type gives way before the small type does.
+  short <- list(width = 3.5, height = 1.7)
+  expect_lt(size(short), 54)
+  expect_equal(size(short, 4), 14)
+  expect_lt(size(list(width = 3.5, height = 1.2), 4), 14)
   # The arrow and comparison are left out when there are none.
   plain <- attr(islh_stat_callout(12), "islh_callout")
   expect_length(.islh_deck_card(plain, list(width = 3, height = 2), spec), 1L)
@@ -224,7 +230,7 @@ test_that("a callout's text shrinks to fit its card", {
 test_that("a style changes the whole deck", {
   skip_if_no_deck()
   path <- withr::local_tempfile(fileext = ".pptx")
-  slide <- islh_slide(titled("Rates rose"), message = "The gap is open.")
+  slide <- islh_slide(titled("Rates rose"), callout = tile())
   build <- function(...) {
     islh_pptx_deck(
       path,
@@ -238,11 +244,11 @@ test_that("a style changes the whole deck", {
   usual <- build()
   expect_match(
     slide_xml(path, 1),
-    sub("#", "", islh_hex("thistle", 30)),
+    sub("#", "", islh_hex("blue", 96)),
     fixed = TRUE
   )
   changed <- build(
-    message_colour = "yellow",
+    callout_colour = "yellow",
     title_size = 40,
     column_width = 0.4,
     margin = 1,

@@ -562,7 +562,7 @@ islh_trend_plot <- function(
       }
     }
   } else {
-    ends$.label_x <- ends$.xpos + 0.032 * x_span
+    ends$.label_x <- ends$.xpos + 0.02 * x_span
   }
   moved <- abs(ends$.label_y - ends$.y) > gap * 0.15
   leaders <- ends[moved, , drop = FALSE]
@@ -670,12 +670,13 @@ islh_trend_plot <- function(
       ),
       linewidth = 0.3
     ) +
+    # The space keeps a label off its point at any figure width.
     ggplot2::geom_text(
       data = ends,
       ggplot2::aes(
         x = .data$.label_x,
         y = .data$.label_y,
-        label = .data$.label,
+        label = paste0(" ", .data$.label),
         colour = I(.data$.text_colour)
       ),
       hjust = 0,
