@@ -1,5 +1,13 @@
 # islandbrand (development version)
 
+* New `islh_stack_bars()` stacks counts, with each count inside its segment
+  and the total at the end of the bar. Use it when readers need the totals as
+  well as the split. It takes up to four categories, and leaves out a bar's
+  total when one of its counts is missing.
+* `islh_share_bars()` leaves out a bar when one of its values is missing, and
+  names it in a message. It counted the missing value as zero, so the other
+  shares in that bar were too high. Redraw any figure of shares made from data
+  with missing or suppressed counts.
 * `islh_trend_plot()` marks a target with the new `target` argument: a light
   green band for a range, such as `target = c(-Inf, 450)` for 450 or lower, or a
   dotted line for a single value. It works in every layout. The target is named

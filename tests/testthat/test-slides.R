@@ -1,16 +1,3 @@
-local_font_off <- function(env = parent.frame()) {
-  old <- get0("font", .islh_state, inherits = FALSE)
-  assign("font", "", envir = .islh_state)
-  withr::defer(
-    if (is.null(old)) {
-      rm("font", envir = .islh_state)
-    } else {
-      assign("font", old, envir = .islh_state)
-    },
-    envir = env
-  )
-}
-
 comparison_rows <- function() {
   trends <- islh_example_trends()
   trends[trends$area %in% c("Island Health", "British Columbia"), ]

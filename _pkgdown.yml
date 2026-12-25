@@ -97,6 +97,7 @@ reference:
       - islh_age_sex_bars
       - islh_season_plot
       - islh_share_bars
+      - islh_stack_bars
       - islh_stat_callout
       - islh_label_rate
       - islh_area_name

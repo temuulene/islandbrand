@@ -135,7 +135,12 @@ the caption.
 
 `islh_share_bars()` stacks shares that add to 100%, which hides the totals.
 `islh_bar_compare()` shows totals but does not split them. When readers need
-both, build the figure from ggplot2 layers and the Island Health colours:
+both, use `islh_stack_bars()`, shown in
+[Figures for the PHS update deck](slides.html#stacked-counts).
+
+If you need something that function does not offer, build the figure from
+ggplot2 layers and the Island Health colours. This example makes a similar
+figure by hand:
 
 ```{r stacked-data}
 visits <- data.frame(

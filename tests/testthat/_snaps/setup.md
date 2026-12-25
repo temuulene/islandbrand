@@ -21,18 +21,19 @@
       [31] "islh_reactable"            "islh_reference_docx"      
       [33] "islh_reset"                "islh_save_plot"           
       [35] "islh_season_plot"          "islh_setup"               
-      [37] "islh_share_bars"           "islh_stat_callout"        
-      [39] "islh_trend_plot"           "islh_update_project"      
-      [41] "islh_use_brand"            "islh_use_quarto"          
-      [43] "islh_version"              "scale_color_islh"         
-      [45] "scale_color_islh_area"     "scale_color_islh_ordinal" 
-      [47] "scale_color_islh_signal"   "scale_colour_islh"        
-      [49] "scale_colour_islh_area"    "scale_colour_islh_ordinal"
-      [51] "scale_colour_islh_signal"  "scale_fill_islh"          
-      [53] "scale_fill_islh_area"      "scale_fill_islh_b"        
-      [55] "scale_fill_islh_ordinal"   "scale_fill_islh_signal"   
-      [57] "scale_y_islh_count"        "theme_islh"               
-      [59] "theme_islh_map"            "with_islh"                
+      [37] "islh_share_bars"           "islh_stack_bars"          
+      [39] "islh_stat_callout"         "islh_trend_plot"          
+      [41] "islh_update_project"       "islh_use_brand"           
+      [43] "islh_use_quarto"           "islh_version"             
+      [45] "scale_color_islh"          "scale_color_islh_area"    
+      [47] "scale_color_islh_ordinal"  "scale_color_islh_signal"  
+      [49] "scale_colour_islh"         "scale_colour_islh_area"   
+      [51] "scale_colour_islh_ordinal" "scale_colour_islh_signal" 
+      [53] "scale_fill_islh"           "scale_fill_islh_area"     
+      [55] "scale_fill_islh_b"         "scale_fill_islh_ordinal"  
+      [57] "scale_fill_islh_signal"    "scale_y_islh_count"       
+      [59] "theme_islh"                "theme_islh_map"           
+      [61] "with_islh"                
 
 # islh_help prints a grouped quick reference
 
@@ -90,6 +91,7 @@
         islh_age_sex_bars(data)       bars by age group and sex
         islh_season_plot(data)        one line per season, this one darkest
         islh_share_bars(data)         100% stacked shares
+        islh_stack_bars(data)         stacked counts with their totals
         islh_stat_callout(value)      a big-number tile with its comparison
         islh_label_rate(x)            422.27 -> "422.3"
         islh_label_pct(x)             0.732 -> "73%", 0.074 -> "7.4%"

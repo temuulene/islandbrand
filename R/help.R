@@ -59,6 +59,7 @@ islh_help <- function() {
     "  islh_age_sex_bars(data)       bars by age group and sex",
     "  islh_season_plot(data)        one line per season, this one darkest",
     "  islh_share_bars(data)         100% stacked shares",
+    "  islh_stack_bars(data)         stacked counts with their totals",
     "  islh_stat_callout(value)      a big-number tile with its comparison",
     "  islh_label_rate(x)            422.27 -> \"422.3\"",
     "  islh_label_pct(x)             0.732 -> \"73%\", 0.074 -> \"7.4%\"",

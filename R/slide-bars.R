@@ -725,11 +725,17 @@ islh_season_plot <- function(
 #' Shows how a whole splits into parts, such as cases by type in each year.
 #' Values are turned into shares of each bar's total, so counts and
 #' percentages both work, and each share of at least `min_label` is written
-#' inside its segment in white or Grey 10, whichever reads better.
+#' inside its segment in white or Grey 10, whichever reads better. To show
+#' counts and their totals, use [islh_stack_bars()].
+#'
+#' A bar with a missing value, such as a suppressed count, is left out, because
+#' its whole is unknown and the other shares would be too high. Its place on
+#' the axis stays and a message names it.
 #'
 #' @param data A data frame with one row per bar and category.
 #' @param x Bar column, such as a year or an area.
 #' @param value Value column: counts, or anything that adds up to the whole.
+#'   A category with no row for a bar counts as zero.
 #' @param fill Category column. At most 5 categories.
 #' @param ordered Colour categories as an ordered scale, light to dark in one
 #'   family, rather than as distinct colours. Use it for ordered categories,
@@ -772,15 +778,7 @@ islh_share_bars <- function(
   ordered <- .islh_check_flag(ordered, "ordered")
   horizontal <- .islh_check_flag(horizontal, "horizontal")
   base_size <- .islh_check_size(base_size)
-  if (
-    !is.numeric(min_label) ||
-      length(min_label) != 1L ||
-      is.na(min_label) ||
-      min_label < 0 ||
-      min_label > 1
-  ) {
-    .islh_abort("{.arg min_label} must be one share from 0 to 1.")
-  }
+  min_label <- .islh_check_share(min_label, "min_label")
   for (arg in c("title", "subtitle", "caption", "x_title")) {
     .islh_check_label(get(arg), arg)
   }
@@ -831,9 +829,26 @@ islh_share_bars <- function(
     df$.x <- factor(df$.x, levels = rev(levels(df$.x)))
   }
 
+  # With a count missing, the whole is unknown and so is every share of it.
+  # The sum is then NA, which leaves the bar out.
   ids <- .islh_group_ids(df, ".x")
-  total <- .islh_group_sums(ifelse(is.na(df$.value), 0, df$.value), ids)[ids]
+  total <- .islh_group_sums(df$.value, ids)[ids]
   df$.share <- ifelse(total > 0, df$.value / total, NA_real_)
+  if (anyNA(df$.value)) {
+    if (all(is.na(df$.share))) {
+      .islh_abort(c(
+        "No bar has all of its counts, so there are no shares to draw.",
+        i = "Fill in the missing values in {.field {value_name}}, or combine
+             categories before you suppress small counts."
+      ))
+    }
+    gaps <- unique(as.character(sort(df$.x[is.na(df$.value)])))
+    .islh_inform(c(
+      "i" = "No bar is drawn for {.val {gaps}}, because a value is missing in
+             column {.field {value_name}} and its shares cannot be known.",
+      " " = "If a category had no cases, use 0 instead of {.code NA}."
+    ))
+  }
 
   colours <- if (ordered) {
     # The ordinal palette runs dark to light; reversed, the first category
@@ -843,18 +858,7 @@ islh_share_bars <- function(
     .islh_pal_lines()[seq_along(fill_levels)]
   }
   colours <- stats::setNames(colours, fill_levels)
-  white <- islh_brand("white")
-  dark <- islh_hex("grey", 10)
-  text <- stats::setNames(
-    ifelse(
-      .islh_contrast_ratio(white, colours) >=
-        .islh_contrast_ratio(dark, colours),
-      white,
-      dark
-    ),
-    fill_levels
-  )
-  df$.text_colour <- unname(text[as.character(df$.fill)])
+  df$.text_colour <- unname(.islh_text_on(colours)[as.character(df$.fill)])
   df$.label <- ifelse(
     !is.na(df$.share) & df$.share >= min_label,
     islh_label_pct(df$.share),
@@ -886,6 +890,7 @@ islh_share_bars <- function(
       family = .islh_font(),
       na.rm = TRUE
     ) +
+    ggplot2::scale_x_discrete(drop = FALSE) +
     ggplot2::scale_fill_manual(values = colours, name = NULL) +
     ggplot2::scale_y_continuous(
       labels = function(b) islh_label_pct(b, digits = 0),
@@ -909,4 +914,312 @@ islh_share_bars <- function(
     plot <- plot + ggplot2::coord_flip()
   }
   plot
+}
+
+#' Draw stacked bars of counts with their totals
+#'
+#' Shows how many there were and how each total splits, such as visits by type
+#' in each year. Each count is written inside its segment and the total sits
+#' in bold at the end of the bar. To compare shares rather than counts, use
+#' [islh_share_bars()].
+#'
+#' Readers can compare the totals and the segments at the base, because each
+#' starts from the same line. The segments between are hard to compare, so put
+#' the category that matters most first, and keep to four or fewer.
+#'
+#' If you suppress a small count, set it to `NA`. That bar then has no total,
+#' because the sum of the other segments would be too low, and a message names
+#' it. The rest of the bar is still drawn. Check that readers cannot work out
+#' the suppressed count from a total given elsewhere.
+#'
+#' @param data A data frame with one row for each category in each bar. With
+#'   `facet`, that is one row for each category in each bar of each panel.
+#' @param x Bar column, such as a year or an area. Bars are drawn in sorted
+#'   order. For another order, make the column a factor with its `levels` in
+#'   the order you want.
+#' @param value Count column. A category with no row for a bar counts as zero.
+#' @param fill Category column. At most 4 categories. The first one in the data
+#'   sits at the base. If the column is a factor, the first level does.
+#' @param totals Write the total at the end of each bar.
+#' @param labels Write the count inside each segment, in white or Grey 10,
+#'   whichever reads better.
+#' @param min_label Smallest segment that gets a number, as a share of the
+#'   longest bar. With 0.08, the default for upright bars, a segment under 8% of
+#'   the longest bar is left without one, because it would not fit. The default
+#'   is 0.12 when `horizontal = TRUE`. Use 0 to write every number.
+#' @param colours Colours for the categories, one for each, from [islh_hex()].
+#'   Name them, as in
+#'   `c("In person" = islh_hex("blue", 35), "Virtual" = islh_hex("fern", 40))`,
+#'   so that a category keeps its colour in every figure. The default is Blue
+#'   35, Thistle 60, Fern 40 and Cedar 60, in that order.
+#' @param horizontal Use `TRUE` to draw the bars from left to right, which
+#'   leaves room for long area names.
+#' @param facet Optional column that splits the figure into panels, such as a
+#'   year.
+#' @inheritParams islh_bar_compare
+#' @param x_title Title for the axis that names the bars. Left out by default.
+#' @param value_title Title for the axis of counts. Left out by default.
+#'
+#' @return A ggplot object. You can add to it with `+`.
+#'
+#' @seealso [islh_share_bars()] for shares, and [islh_bar_compare()] for one
+#'   value per bar.
+#'
+#' @examples
+#' \dontshow{.islh_example_font <- get0("font", getFromNamespace(".islh_state", "islandbrand"), inherits = FALSE)
+#' assign("font", "", envir = getFromNamespace(".islh_state", "islandbrand"))}
+#' # Simulated clinic visits.
+#' visits <- data.frame(
+#'   year = rep(2022:2025, each = 2),
+#'   type = rep(c("In person", "Virtual"), times = 4),
+#'   count = c(412, 58, 398, 96, 405, 171, 420, 248)
+#' )
+#'
+#' islh_stack_bars(
+#'   visits,
+#'   x = year,
+#'   value = count,
+#'   fill = type,
+#'   title = "Virtual visits drove most of the growth"
+#' )
+#' \dontshow{if (is.null(.islh_example_font)) rm("font", envir = getFromNamespace(".islh_state", "islandbrand")) else assign("font", .islh_example_font, envir = getFromNamespace(".islh_state", "islandbrand")); rm(.islh_example_font)}
+#'
+#' @export
+islh_stack_bars <- function(
+  data,
+  x = period,
+  value = value,
+  fill = category,
+  facet = NULL,
+  totals = TRUE,
+  labels = TRUE,
+  min_label = if (horizontal) 0.12 else 0.08,
+  colours = NULL,
+  horizontal = FALSE,
+  title = NULL,
+  subtitle = NULL,
+  caption = NULL,
+  x_title = NULL,
+  value_title = NULL,
+  base_size = 13
+) {
+  data <- .islh_check_data(data)
+  totals <- .islh_check_flag(totals, "totals")
+  labels <- .islh_check_flag(labels, "labels")
+  horizontal <- .islh_check_flag(horizontal, "horizontal")
+  min_label <- .islh_check_share(min_label, "min_label")
+  base_size <- .islh_check_size(base_size)
+  for (arg in c("title", "subtitle", "caption", "x_title", "value_title")) {
+    .islh_check_label(get(arg), arg)
+  }
+
+  x_name <- .islh_plot_column(data, rlang::enquo(x), "x")
+  value_name <- .islh_plot_column(data, rlang::enquo(value), "value")
+  fill_name <- .islh_plot_column(data, rlang::enquo(fill), "fill")
+  facet_name <- .islh_plot_column(data, rlang::enquo(facet), "facet", TRUE)
+
+  df <- data.frame(
+    .x = data[[x_name]],
+    .fill = data[[fill_name]],
+    .value = .islh_check_numeric_column(data[[value_name]], value_name),
+    stringsAsFactors = FALSE
+  )
+  df$.facet <- if (is.null(facet_name)) "all" else data[[facet_name]]
+  .islh_check_some_values(df$.value, value_name)
+  if (any(df$.value < 0, na.rm = TRUE)) {
+    .islh_abort("Column {.field {value_name}} must not be negative.")
+  }
+  known <- df$.value[!is.na(df$.value)]
+  if (all(known <= 1) && any(known %% 1 != 0)) {
+    .islh_abort(c(
+      "Column {.field {value_name}} looks like proportions, not counts.",
+      i = "Use {.fn islh_share_bars} to stack shares."
+    ))
+  }
+  for (name in c(x_name, fill_name, facet_name)) {
+    if (anyNA(data[[name]])) {
+      .islh_abort("Column {.field {name}} must not have missing values.")
+    }
+  }
+  .islh_check_unique_rows(df, c(".x", ".fill", ".facet"))
+
+  fill_levels <- if (is.factor(df$.fill)) {
+    levels(droplevels(df$.fill))
+  } else {
+    unique(as.character(df$.fill))
+  }
+  if (length(fill_levels) > 4L) {
+    .islh_abort(c(
+      "{.arg fill} has {length(fill_levels)} categories; stacked counts can
+       show at most 4.",
+      i = "Combine the smallest into {.val Other} first, or give each category
+           its own panel with {.fn islh_bar_compare} and {.arg facet}."
+    ))
+  }
+  fills <- .islh_stack_colours(fill_levels, colours)
+  df$.fill <- factor(as.character(df$.fill), levels = fill_levels)
+  df$.x <- .islh_as_ordered(df$.x)
+  if (horizontal) {
+    # Across, the first bar sits at the top.
+    df$.x <- factor(df$.x, levels = rev(levels(df$.x)))
+  }
+
+  # One row per bar. A bar with a missing count keeps the length of what is
+  # known but gets no total.
+  ids <- .islh_group_ids(df, c(".x", ".facet"))
+  first <- !duplicated(ids)
+  bars <- df[first, c(".x", ".facet"), drop = FALSE]
+  drawn <- .islh_group_sums(ifelse(is.na(df$.value), 0, df$.value), ids)
+  missing <- .islh_group_sums(as.numeric(is.na(df$.value)), ids) > 0
+  bars$.total <- drawn[ids[first]]
+  bars$.missing <- missing[ids[first]]
+  if (totals && any(bars$.missing)) {
+    gaps <- unique(as.character(sort(bars$.x[bars$.missing])))
+    .islh_inform(c(
+      "i" = "No total is written for {.val {gaps}}, because a count is
+             missing in column {.field {value_name}}.",
+      " " = "If a category had no cases, use 0 instead of {.code NA}."
+    ))
+  }
+  bars$.label <- ifelse(
+    bars$.missing,
+    NA_character_,
+    islh_label_rate(bars$.total, digits = 0)
+  )
+
+  df$.text_colour <- unname(.islh_text_on(fills)[as.character(df$.fill)])
+  df$.label <- ifelse(
+    !is.na(df$.value) &
+      df$.value > 0 &
+      df$.value >= min_label * max(bars$.total),
+    islh_label_rate(df$.value, digits = 0),
+    NA_character_
+  )
+
+  # Room past the longest bar for its total. Across, a total needs its width
+  # rather than its height, and facets make the panels narrower.
+  room <- if (!totals) {
+    0.05
+  } else if (!horizontal) {
+    0.12
+  } else if (is.null(facet_name)) {
+    0.15
+  } else {
+    0.28
+  }
+
+  # Reversed, so the first category sits at the base.
+  plot <- ggplot2::ggplot(df, ggplot2::aes(x = .data$.x, y = .data$.value)) +
+    ggplot2::geom_col(
+      ggplot2::aes(fill = .data$.fill),
+      width = 0.72,
+      colour = "white",
+      linewidth = 0.3,
+      position = ggplot2::position_stack(reverse = TRUE),
+      na.rm = TRUE
+    )
+  if (labels) {
+    plot <- plot +
+      ggplot2::geom_text(
+        # The group is set so the text colour does not change the stacking
+        # order.
+        ggplot2::aes(
+          label = .data$.label,
+          colour = I(.data$.text_colour),
+          group = .data$.fill
+        ),
+        position = ggplot2::position_stack(vjust = 0.5, reverse = TRUE),
+        size = base_size * 0.8 / ggplot2::.pt,
+        family = .islh_font(),
+        na.rm = TRUE
+      )
+  }
+  if (totals) {
+    plot <- plot +
+      ggplot2::geom_text(
+        data = bars,
+        ggplot2::aes(y = .data$.total, label = .data$.label),
+        hjust = if (horizontal) -0.15 else 0.5,
+        vjust = if (horizontal) 0.5 else -0.5,
+        size = base_size * 0.92 / ggplot2::.pt,
+        fontface = "bold",
+        colour = islh_hex("grey", 15),
+        family = .islh_font(),
+        na.rm = TRUE
+      )
+  }
+  plot <- plot +
+    ggplot2::scale_x_discrete(drop = FALSE) +
+    ggplot2::scale_fill_manual(values = fills, name = NULL) +
+    scale_y_islh_count(
+      expand = ggplot2::expansion(mult = c(0, room))
+    ) +
+    ggplot2::labs(
+      title = title,
+      subtitle = subtitle,
+      caption = caption,
+      x = x_title,
+      y = value_title
+    ) +
+    theme_islh(base_size = base_size, grid = if (horizontal) "x" else "y") +
+    ggplot2::theme(
+      legend.position = "top",
+      legend.justification = "left",
+      legend.location = "plot"
+    )
+  if (horizontal) {
+    plot <- plot + ggplot2::coord_flip(clip = "off")
+  } else {
+    plot <- plot + ggplot2::coord_cartesian(clip = "off")
+  }
+  if (!is.null(facet_name)) {
+    plot <- plot + ggplot2::facet_wrap(ggplot2::vars(.data$.facet))
+  }
+  plot
+}
+
+# The colour of each category, named by category: the ones given, matched by
+# name when they have names, or the line palette.
+.islh_stack_colours <- function(
+  levels,
+  colours = NULL,
+  call = rlang::caller_env()
+) {
+  if (is.null(colours)) {
+    return(stats::setNames(.islh_pal_lines()[seq_along(levels)], levels))
+  }
+  valid <- is.character(colours) &&
+    !anyNA(colours) &&
+    !inherits(try(grDevices::col2rgb(colours), silent = TRUE), "try-error")
+  if (!valid) {
+    .islh_abort(
+      c(
+        "{.arg colours} must be colours, such as {.val #00558C}.",
+        i = "Pick them with {.fn islh_hex}, as in
+             {.code islh_hex(\"blue\", 35)}."
+      ),
+      call = call
+    )
+  }
+  if (!is.null(names(colours))) {
+    absent <- setdiff(levels, names(colours))
+    if (length(absent) > 0L) {
+      .islh_abort(
+        c(
+          "{.arg colours} has no colour named {.val {absent}}.",
+          i = "The names must match the categories in the data exactly."
+        ),
+        call = call
+      )
+    }
+    return(colours[levels])
+  }
+  if (length(colours) < length(levels)) {
+    .islh_abort(
+      "{.arg colours} has {length(colours)} colour{?s} for {length(levels)}
+       categories.",
+      call = call
+    )
+  }
+  stats::setNames(colours[seq_along(levels)], levels)
 }
