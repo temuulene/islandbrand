@@ -65,7 +65,7 @@
   license_notice <- paste0(
     "/* BC Sans: Copyright 2015 Google Inc. and 2023 Province of B.C.\n",
     "   Licensed under the SIL Open Font License 1.1:\n",
-    "   https://github.com/bcgov/bc-sans/blob/main/LICENSE_OFL.txt */"
+    "   https://openfontlicense.org/open-font-license-official-text/ */"
   )
   .islh_state$webfont_css <- paste(c(license_notice, css), collapse = "\n")
   .islh_state$webfont_css

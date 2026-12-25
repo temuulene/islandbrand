@@ -4,7 +4,7 @@
 #'
 #' It cannot install the packages `islandbrand` itself is built on (cli,
 #' ggplot2, rlang, scales and systemfonts): R loads those before this function
-#' can run. Install them with base R first, as the README shows.
+#' can run. The GitHub install command in the README installs them for you.
 #'
 #' Island Health laptops block programs run from a user library, which breaks
 #' installers that unpack with their own helper binary (`pak` is the usual

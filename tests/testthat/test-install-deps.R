@@ -130,31 +130,6 @@ test_that("a quiet install still warns when packages are not ready", {
   expect_error(islh_install_deps("html", quiet = NA), "TRUE or FALSE")
 })
 
-test_that("the README installs every import before the package file", {
-  # R loads the imports before any islandbrand function can run, so the
-  # README's first command must cover all of them. Source checkouts only:
-  # README.md is not part of the installed package.
-  readme <- test_path("..", "..", "README.md")
-  description <- test_path("..", "..", "DESCRIPTION")
-  skip_if_not(file.exists(readme) && file.exists(description))
-
-  imports <- read.dcf(description, fields = "Imports")[1, 1]
-  imports <- trimws(sub("\\(.*", "", strsplit(imports, ",")[[1]]))
-  base <- rownames(utils::installed.packages(priority = "base"))
-  imports <- sort(setdiff(imports, base))
-
-  text <- paste(readLines(readme), collapse = "\n")
-  command <- regmatches(
-    text,
-    regexpr("install\\.packages\\(\\s*c\\([^)]*\\)", text)
-  )
-  listed <- sort(regmatches(
-    command,
-    gregexpr('(?<=")[^",]+(?=")', command, perl = TRUE)
-  )[[1]])
-  expect_equal(listed, imports)
-})
-
 test_that("the package declares that no compilation is required", {
   description <- test_path("..", "..", "DESCRIPTION")
   skip_if_not(file.exists(description))

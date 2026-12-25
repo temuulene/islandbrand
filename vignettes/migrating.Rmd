@@ -45,9 +45,9 @@ remotes::install_github(
 islandbrand::islh_install_deps("docx") # or "html", or "both"
 ```
 
-No Rtools, Git or GitHub account is needed. The
-[README](https://github.com/temuulene/islandbrand#installing) covers a
-specific version and installing from a release file without GitHub access.
+No Rtools, Git, GitHub account or token is needed. The
+[README](https://github.com/temuulene/islandbrand#installing) shows how to
+install a specific version.
 
 To see which version you have:
 
@@ -135,7 +135,5 @@ To update ggplot2, restart R and run
 ## If you cannot install packages
 
 Some machines will not let you. `islh_check("docx")` or `islh_check("html")`
-will tell you what is missing for that format. The maintainer can supply a
-copy of `islandbrand` and the packages it needs, to install from files. The
-[README](https://github.com/temuulene/islandbrand#a-specific-version-or-no-access-to-github)
-shows how.
+will tell you what is missing for that format. Then ask the maintainer for
+help on the [issue tracker](https://github.com/temuulene/islandbrand/issues).
