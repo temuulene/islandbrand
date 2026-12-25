@@ -238,6 +238,7 @@
   area_names,
   sort,
   zero,
+  target = NULL,
   labels,
   base_size,
   call = rlang::caller_env()
@@ -345,7 +346,7 @@
   comp_rows$.colour <- styles$colour[match(comp_rows$.group, styles$level)]
   comp_rows$.linetype <- styles$linetype[match(comp_rows$.group, styles$level)]
 
-  all_vals <- c(rows$.first, rows$.last, comp_rows$.y)
+  all_vals <- c(rows$.first, rows$.last, comp_rows$.y, target$finite)
   use_zero <- .islh_resolve_zero(zero, all_vals, call = call)
   if (use_zero) {
     all_vals <- c(all_vals, 0)
@@ -371,7 +372,8 @@
       } else {
         paste0("Dot: ", end_lbl)
       },
-      if (nzchar(comp_note)) comp_note
+      if (nzchar(comp_note)) comp_note,
+      target$note
     ),
     collapse = " \u00b7 "
   ))
@@ -416,7 +418,8 @@
     )
   }
 
-  plot <- ggplot2::ggplot(rows, ggplot2::aes(y = .data$.name))
+  plot <- ggplot2::ggplot(rows, ggplot2::aes(y = .data$.name)) +
+    .islh_target_layers(target, axis = "x")
   if (nrow(comp_rows) > 0L) {
     plot <- plot +
       ggplot2::geom_vline(
@@ -546,6 +549,7 @@
   area_names,
   sort,
   zero,
+  target = NULL,
   labels,
   base_size,
   call = rlang::caller_env()
@@ -782,7 +786,8 @@
   right_vals <- c(
     sub_last$.y,
     if (band) c(sub_last$.lower, sub_last$.upper),
-    comp_rows$.y
+    comp_rows$.y,
+    target$finite
   )
   use_zero <- .islh_resolve_zero(zero, right_vals, call = call)
   if (use_zero) {
@@ -801,7 +806,8 @@
   label_pt <- base_size * 0.85
   label_width <- .islh_text_width_pt(sub_last$.label, label_pt)
 
-  right_plot <- ggplot2::ggplot(sub_last, ggplot2::aes(y = .data$.name))
+  right_plot <- ggplot2::ggplot(sub_last, ggplot2::aes(y = .data$.name)) +
+    .islh_target_layers(target, axis = "x")
   if (nrow(comp_rows) > 0L) {
     right_plot <- right_plot +
       ggplot2::geom_vline(
@@ -909,6 +915,7 @@
     fmt,
     area_names
   )
+  comp_note <- .islh_wrap_note(.islh_add_target_note(comp_note, target))
   subtitle <- labels$subtitle
   if (is.null(subtitle) && nzchar(comp_note)) {
     subtitle <- comp_note
@@ -944,6 +951,7 @@
   area_names,
   sort,
   zero,
+  target = NULL,
   labels,
   base_size,
   call = rlang::caller_env()
@@ -963,21 +971,23 @@
   n_rows <- if (n <= 3L) 1L else ceiling(sqrt(n / 2))
   n_cols <- ceiling(n / n_rows)
 
-  y_vals <- c(df$.y, if (band) c(df$.lower, df$.upper))
+  y_vals <- c(df$.y, if (band) c(df$.lower, df$.upper), target$finite)
   use_zero <- .islh_resolve_zero(zero, y_vals, call = call)
 
-  key <- .islh_wrap_note(
-    .islh_small_multiples_key(
-      styles,
-      parts$comparator_levels,
-      df$.group,
-      parts$latest,
-      fmt,
-      context = context,
-      area_names = area_names
-    ),
-    width = 76L
+  key <- .islh_small_multiples_key(
+    styles,
+    parts$comparator_levels,
+    df$.group,
+    parts$latest,
+    fmt,
+    context = context,
+    area_names = area_names
   )
+  if (!is.null(target)) {
+    key <- .islh_add_target_note(key, target, sep = " ")
+    key <- paste0(key, ".")
+  }
+  key <- .islh_wrap_note(key, width = 76L)
   caption <- if (is.null(labels$caption)) {
     key
   } else {
@@ -994,6 +1004,7 @@
     band = band,
     context = context,
     zero = use_zero,
+    target = target,
     base_size = base_size,
     width = 460
   ) +
@@ -1016,6 +1027,7 @@
   highlight,
   area_names,
   zero,
+  target = NULL,
   labels,
   base_size,
   call = rlang::caller_env()
@@ -1122,8 +1134,9 @@
     ends$.label <- paste0(disp, ": ", fmt$label(ends$.y))
   }
 
-  use_zero <- .islh_resolve_zero(zero, df$.y, call = call)
-  y_values <- c(df$.y, if (use_zero) 0)
+  y_values <- c(df$.y, target$finite)
+  use_zero <- .islh_resolve_zero(zero, y_values, call = call)
+  y_values <- c(y_values, if (use_zero) 0)
   y_span <- diff(range(y_values, na.rm = TRUE))
   if (!is.finite(y_span) || y_span == 0) {
     y_span <- max(abs(y_values), 1, na.rm = TRUE)
@@ -1164,7 +1177,8 @@
   note <- .islh_wrap_note(paste(
     c(
       "Light grey: other areas in each HSDA",
-      if (nzchar(comp_note)) comp_note
+      if (nzchar(comp_note)) comp_note,
+      target$note
     ),
     collapse = " \u00b7 "
   ))
@@ -1177,6 +1191,7 @@
   plot <- ggplot2::ggplot(
     mapping = ggplot2::aes(x = .data$.xpos, y = .data$.y, group = .data$.group)
   ) +
+    .islh_target_layers(target) +
     ggplot2::geom_line(
       data = peers,
       colour = islh_hex("grey", 85),
@@ -1283,6 +1298,7 @@
   area_names,
   sort,
   zero,
+  target = NULL,
   labels,
   base_size,
   call = rlang::caller_env()
@@ -1303,7 +1319,7 @@
   subject_hsda <- lha$hsda[match(official, lha$name)]
   rows <- hsda$name[hsda$name %in% subject_hsda]
 
-  y_values <- c(df$.y, if (band) c(df$.lower, df$.upper))
+  y_values <- c(df$.y, if (band) c(df$.lower, df$.upper), target$finite)
   use_zero <- .islh_resolve_zero(zero, y_values, call = call)
   if (use_zero) {
     y_values <- c(y_values, 0)
@@ -1345,6 +1361,7 @@
       band = band,
       context = context,
       zero = use_zero,
+      target = target,
       base_size = base_size,
       limits = limits,
       strip_rel = strip_rel,
@@ -1407,7 +1424,11 @@
     patchwork::plot_annotation(
       title = labels$title,
       subtitle = if (length(subtitle) > 0L) subtitle,
-      caption = labels$caption,
+      caption = if (is.null(target)) {
+        labels$caption
+      } else {
+        paste(c(target$note, labels$caption), collapse = "\n")
+      },
       theme = theme_islh(base_size = base_size) +
         ggplot2::theme(
           plot.subtitle = ggplot2::element_text(margin = ggplot2::margin(b = 4))
@@ -1526,6 +1547,7 @@
   context,
   zero,
   base_size,
+  target = NULL,
   limits = NULL,
   strip_rel = NULL,
   width = 500,
@@ -1606,6 +1628,8 @@
         na.rm = TRUE
       )
   }
+  # Over the grey range band, which would hide it, and under the lines.
+  plot <- plot + .islh_target_layers(target)
   if (band) {
     plot <- plot +
       ggplot2::geom_ribbon(

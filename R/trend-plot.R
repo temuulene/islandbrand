@@ -64,6 +64,21 @@
 #' that it uses `"hsda_spotlight"` when every group is a local health area,
 #' and `"dumbbell"` otherwise.
 #'
+#' @section Targets:
+#'
+#' A range is drawn as a light green band behind the data, and a single value as
+#' a dotted green line. Green means on target, so set the range to the values
+#' that meet it.
+#'
+#' A figure with one panel names the target inside the band, or beside the line,
+#' where the words are clear of the data. When there is no such place, and in
+#' every figure with more than one panel or one row per area, the target is named
+#' in the notes above or below the figure.
+#'
+#' The value axis stretches to include the limits of the target. If that
+#' flattens the lines too much, leave `target` out and state the target in the
+#' subtitle.
+#'
 #' @section Data shape:
 #'
 #' The slide figures share one long table: one row per area and period, with
@@ -122,6 +137,12 @@
 #' @param zero `"auto"` (the default) starts the value axis at zero when values
 #'   sit near zero and frames the data cleanly otherwise; `TRUE` always starts
 #'   at zero; `FALSE` always frames the data.
+#' @param target Optional target to mark: two numbers for a range, or one for a
+#'   single value. Use `Inf` for a side with no limit, so `c(-Inf, 450)` is 450
+#'   or lower. With `format = "percent"`, give proportions: `c(0.9, Inf)` is 90%
+#'   or higher. See the targets section.
+#' @param target_label Name for the target, such as `"Meets target"`. By
+#'   default, it is written out, as in `"Target: 450 or lower"`.
 #' @param title,subtitle,caption Plot labels. On a slide, make the title the
 #'   takeaway.
 #' @param x_title,y_title Axis titles. Both are left out by default.
@@ -143,6 +164,14 @@
 #' islh_trend_plot(
 #'   trends[trends$area %in% c("Island Health", "British Columbia"), ],
 #'   title = "Island Health stays above the provincial rate",
+#'   y_title = "Rate per 100,000"
+#' )
+#'
+#' # The same, with a target of 450 or lower.
+#' islh_trend_plot(
+#'   trends[trends$area %in% c("Island Health", "British Columbia"), ],
+#'   target = c(-Inf, 450),
+#'   title = "Island Health has missed the target since 2022",
 #'   y_title = "Rate per 100,000"
 #' )
 #'
@@ -193,6 +222,8 @@ islh_trend_plot <- function(
   max_lines = 5,
   sort = TRUE,
   zero = "auto",
+  target = NULL,
+  target_label = NULL,
   title = NULL,
   subtitle = NULL,
   caption = NULL,
@@ -223,6 +254,8 @@ islh_trend_plot <- function(
   for (arg in c("title", "subtitle", "caption", "x_title", "y_title")) {
     .islh_check_label(get(arg), arg)
   }
+
+  target <- .islh_check_target(target, target_label, fmt, format)
 
   x_name <- .islh_plot_column(data, rlang::enquo(x), "x")
   y_name <- .islh_plot_column(data, rlang::enquo(y), "y")
@@ -373,6 +406,7 @@ islh_trend_plot <- function(
         area_names = area_names,
         sort = sort,
         zero = zero,
+        target = target,
         labels = labels,
         base_size = base_size
       ),
@@ -386,6 +420,7 @@ islh_trend_plot <- function(
         area_names = area_names,
         sort = sort,
         zero = zero,
+        target = target,
         labels = labels,
         base_size = base_size
       ),
@@ -400,6 +435,7 @@ islh_trend_plot <- function(
         area_names = area_names,
         sort = sort,
         zero = zero,
+        target = target,
         labels = labels,
         base_size = base_size
       ),
@@ -411,6 +447,7 @@ islh_trend_plot <- function(
         highlight = highlight,
         area_names = area_names,
         zero = zero,
+        target = target,
         labels = labels,
         base_size = base_size
       ),
@@ -424,6 +461,7 @@ islh_trend_plot <- function(
         area_names = area_names,
         sort = sort,
         zero = zero,
+        target = target,
         labels = labels,
         base_size = base_size
       )
@@ -493,6 +531,9 @@ islh_trend_plot <- function(
     min(n_panels, 3L, floor(620 / (label_width + 18 + 110 * base_size / 13)))
   )
   n_rows <- ceiling(n_panels / n_cols)
+  if (n_panels > 1L && !is.null(target)) {
+    caption <- paste(c(target$note, caption), collapse = "\n")
+  }
   panel_height <- .islh_panel_height(
     base_size,
     n_rows = n_rows,
@@ -508,7 +549,7 @@ islh_trend_plot <- function(
   } else if (ci_mode == "end") {
     c(ends$.lower, ends$.upper)
   }
-  raw_y <- c(df$.y, ci_vals)
+  raw_y <- c(df$.y, ci_vals, target$finite)
   use_zero <- .islh_resolve_zero(zero, raw_y)
   y_values <- c(raw_y, if (use_zero) 0)
   y_span <- diff(range(y_values, na.rm = TRUE))
@@ -564,6 +605,45 @@ islh_trend_plot <- function(
     drop = FALSE
   ]
 
+  # Target label: beside the band where there is room, or in the caption.
+  target_text <- NULL
+  if (!is.null(target) && n_panels == 1L) {
+    panel_y <- range(y_values, na.rm = TRUE) +
+      c(if (use_zero) 0 else -0.06, 0.06) * y_span
+    spot <- .islh_target_spot(
+      target,
+      df[c(
+        ".xpos",
+        ".y",
+        ".group",
+        if (ci_mode == "ribbon") {
+          c(".lower", ".upper")
+        }
+      )],
+      panel = panel_y,
+      width = .islh_text_width_pt(target$label, label_pt) /
+        max(380 * base_size / 13 - label_width, 150) *
+        x_span,
+      height = label_pt * 1.2 / panel_height * y_span * 1.06
+    )
+    if (is.null(spot)) {
+      caption <- paste(c(target$note, caption), collapse = "\n")
+    } else {
+      target_text <- ggplot2::annotate(
+        "text",
+        x = spot$x,
+        y = spot$y,
+        label = target$label,
+        hjust = spot$hjust,
+        vjust = 0,
+        size = label_pt / ggplot2::.pt,
+        fontface = "bold",
+        family = .islh_font(),
+        colour = islh_hex("green", 30)
+      )
+    }
+  }
+
   # Drawing ------------------------------------------------------------------
   colours <- stats::setNames(styles$colour, styles$level)
   linetypes <- stats::setNames(styles$linetype, styles$level)
@@ -580,7 +660,8 @@ islh_trend_plot <- function(
   plot <- ggplot2::ggplot(
     df,
     ggplot2::aes(x = .data$.xpos, y = .data$.y, group = .data$.group)
-  )
+  ) +
+    .islh_target_layers(target)
   if (ci_mode == "ribbon") {
     plot <- plot +
       ggplot2::geom_ribbon(
@@ -678,6 +759,7 @@ islh_trend_plot <- function(
       ggplot2::aes(colour = .data$.group),
       size = 1.8
     ) +
+    target_text +
     ggplot2::scale_colour_manual(values = colours, guide = "none") +
     ggplot2::scale_fill_manual(values = colours, guide = "none") +
     ggplot2::scale_linetype_identity(guide = "none") +

@@ -100,6 +100,7 @@ islh_plotly <- function(
     plot <- plot + (base + plot$theme)
   }
   plot <- plot + ggplot2::labs(title = NULL, subtitle = NULL, caption = NULL)
+  plot <- .islh_drop_empty_layers(plot)
   plot <- .islh_labels_as_text(plot)
   hover <- .islh_prepare_epi_hover(plot, tooltip)
   args <- .islh_widget_args(
@@ -109,6 +110,7 @@ islh_plotly <- function(
   widget <- do.call(plotly::ggplotly, args)
   widget <- .islh_finish_epi_hover(widget, hover$state)
   widget <- .islh_place_plotly_text(widget, plot)
+  widget <- .islh_close_open_bands(widget)
   widget <- plotly::config(
     widget,
     displaylogo = FALSE,
@@ -124,6 +126,19 @@ islh_plotly <- function(
   )
 }
 
+# plotly stops on a segment layer that has no rows, such as the leader lines of
+# a trend figure whose end labels all sit beside their line. Such a layer draws
+# nothing, so leave it out.
+.islh_drop_empty_layers <- function(plot) {
+  empty <- vapply(
+    plot$layers,
+    function(layer) is.data.frame(layer$data) && nrow(layer$data) == 0L,
+    logical(1)
+  )
+  plot$layers <- plot$layers[!empty]
+  plot
+}
+
 # plotly cannot draw geom_label() and leaves it out, which would drop the
 # values written on the dumbbell and spotlight figures. Text without the box
 # keeps them. Layers are cloned, so the plot passed in is not changed.
@@ -135,6 +150,36 @@ islh_plotly <- function(
     ggplot2::ggproto(NULL, layer, geom = ggplot2::GeomText)
   })
   plot
+}
+
+# A band with no limit on one side, such as a target of 450 or lower, has an
+# infinite edge. plotly has no such value and would leave the band out, so end
+# it at the edge of its panel, and give it no hover label of its own.
+.islh_close_open_bands <- function(widget) {
+  widget$x$data <- lapply(widget$x$data, function(trace) {
+    open <- FALSE
+    for (side in c("x", "y")) {
+      at <- trace[[side]]
+      if (!is.numeric(at) || !any(is.infinite(at))) {
+        next
+      }
+      name <- trace[[paste0(side, "axis")]]
+      number <- if (is.null(name)) "" else sub("^[xy]", "", name)
+      range <- widget$x$layout[[paste0(side, "axis", number)]]$range
+      if (!is.numeric(range) || length(range) != 2L) {
+        next
+      }
+      at[which(at == -Inf)] <- min(range)
+      at[which(at == Inf)] <- max(range)
+      trace[[side]] <- at
+      open <- TRUE
+    }
+    if (open) {
+      trace$hoverinfo <- "skip"
+    }
+    trace
+  })
+  widget
 }
 
 # plotly centres every text label on its point, whatever its `hjust`, so a

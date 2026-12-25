@@ -30,8 +30,20 @@
 
 # Ordinal scales stay within one colour family because lightness carries the
 # order. Values are kept at 70 or darker for graphic contrast on white.
-.islh_pal_ordinal <- function(n, family = "blue", reverse = FALSE) {
+#
+# Fills can also run through two families, for the six or seven classes that
+# one hue cannot keep apart. Lines cannot: the light end is too pale on white.
+.islh_pal_ordinal <- function(
+  n,
+  family = "blue",
+  reverse = FALSE,
+  fill = FALSE
+) {
   n <- .islh_check_count(n, "n", call = NULL)
+
+  if (length(family) == 2L) {
+    return(.islh_pal_ordinal_pair(n, family = family, reverse = reverse))
+  }
 
   values <- switch(
     as.character(n),
@@ -41,10 +53,20 @@
     "4" = c(20, 40, 55, 70),
     "5" = c(15, 30, 45, 60, 70),
     .islh_abort(
-      c(
-        "The Island Health ordinal palette supports at most 5 categories.",
-        i = "Collapse categories or use facets rather than interpolating colours."
-      ),
+      if (fill && n <= 7L) {
+        c(
+          "One colour family supports at most 5 ordered classes, not {n}.",
+          i = "Use {.code family = c(\"fern\", \"blue\")} for 6 or 7 classes,
+               or combine classes."
+        )
+      } else {
+        c(
+          "The Island Health ordinal palette supports at most
+           {if (fill) 7 else 5} categories.",
+          i = "Combine some of the classes, or give each group its own panel
+               with {.fn ggplot2::facet_wrap}."
+        )
+      },
       call = NULL
     )
   )
@@ -56,6 +78,83 @@
   }
 
   colours
+}
+
+# Light classes in the first family, dark classes in the second. Neighbouring
+# steps are at least 10 points of CIE lightness apart, so the order holds in
+# greyscale and for colour-blind readers.
+.islh_pal_ordinal_pair <- function(n, family, reverse = FALSE) {
+  steps <- switch(
+    as.character(n),
+    "1" = list(60, NULL),
+    "2" = list(75, 35),
+    "3" = list(c(90, 60), 30),
+    "4" = list(c(90, 65), c(45, 25)),
+    "5" = list(c(90, 75, 60), c(40, 25)),
+    "6" = list(c(90, 75, 60), c(45, 35, 20)),
+    "7" = list(c(90, 75, 60), c(50, 40, 30, 20)),
+    .islh_abort(
+      c(
+        "The Island Health ordinal palette supports at most 7 classes, not
+         {n}.",
+        i = "Combine classes. Readers cannot match more colours to a legend."
+      ),
+      call = NULL
+    )
+  )
+
+  colours <- c(
+    islh_hex(family[[1]], steps[[1]]),
+    if (length(steps[[2]]) > 0L) islh_hex(family[[2]], steps[[2]])
+  )
+
+  if (isTRUE(reverse)) {
+    colours <- rev(colours)
+  }
+
+  colours
+}
+
+# One family for any ordinal scale, or one of the two tested pairs for a fill.
+.islh_check_ordinal_family <- function(
+  family,
+  fill = FALSE,
+  call = rlang::caller_env()
+) {
+  if (!is.character(family) || !length(family) %in% 1:2 || anyNA(family)) {
+    .islh_abort(
+      "{.arg family} must be {if (fill) 'one or two' else 'one'}
+       colour-family name{if (fill) 's'}.",
+      call = call
+    )
+  }
+  family <- tolower(family)
+  if (length(family) == 1L) {
+    return(family)
+  }
+  if (!fill) {
+    .islh_abort(
+      c(
+        "{.arg family} must be one colour-family name for lines and points.",
+        i = "The light end of a colour pair is too pale to see on white. Use a
+             pair with
+             {.fn scale_fill_islh_ordinal}."
+      ),
+      call = call
+    )
+  }
+  if (!family[[1]] %in% c("fern", "cedar") || family[[2]] != "blue") {
+    .islh_abort(
+      c(
+        "{.code family = c({.val {family[[1]]}}, {.val {family[[2]]}})} is not
+         a colour pair this scale offers.",
+        i = "Use {.code c(\"fern\", \"blue\")} or
+             {.code c(\"cedar\", \"blue\")}. The light colour comes first."
+      ),
+      call = call
+    )
+  }
+  family
 }
 
 

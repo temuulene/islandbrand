@@ -20,9 +20,9 @@ scale_color_islh_ordinal(
 )
 }
 \arguments{
-\item{family}{Island Health colour family.}
+\item{family}{Island Health colour family, such as \code{"blue"}.}
 
-\item{reverse}{Reverse the light-to-dark order.}
+\item{reverse}{Reverse the order of the colours.}
 
 \item{...}{Additional arguments passed to \code{ggplot2::discrete_scale()}.}
 
@@ -32,7 +32,9 @@ scale_color_islh_ordinal(
 A ggplot2 discrete scale.
 }
 \description{
-Island Health ordinal colour scale
+For up to five ordered groups. Each group takes a step of one colour family,
+and the first level takes the darkest. Use \code{reverse = TRUE} to give the last
+level the darkest instead.
 }
 \examples{
 \dontshow{.islh_example_font <- get0("font", getFromNamespace(".islh_state", "islandbrand"), inherits = FALSE)
@@ -46,10 +48,10 @@ trend <- data.frame(
   cases = c(2, 4, 7, 5, 6, 9, 14, 11, 3, 8, 12, 10)
 )
 
-# The groups have an order, so the colours run from light to dark.
+# The groups have an order, so the oldest takes the darkest colour.
 ggplot2::ggplot(trend, ggplot2::aes(week, cases, colour = age)) +
   ggplot2::geom_line(linewidth = 1) +
-  scale_colour_islh_ordinal() +
+  scale_colour_islh_ordinal(reverse = TRUE) +
   theme_islh()
 \dontshow{if (is.null(.islh_example_font)) rm("font", envir = getFromNamespace(".islh_state", "islandbrand")) else assign("font", .islh_example_font, envir = getFromNamespace(".islh_state", "islandbrand")); rm(.islh_example_font)}
 
