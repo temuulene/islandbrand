@@ -1,5 +1,19 @@
 # islandbrand (development version)
 
+* `islh_trend_plot()` marks a target with the new `target` argument: a light
+  green band for a range, such as `target = c(-Inf, 450)` for 450 or lower, or a
+  dotted line for a single value. It works in every layout. The target is named
+  beside the band where no line crosses the words, and in the figure's notes
+  otherwise. `target_label` sets the name.
+* `scale_fill_islh_ordinal()` takes up to seven classes when you name two colour
+  families. `family = c("fern", "blue")` runs from light fern to dark blue, and
+  `c("cedar", "blue")` from light cedar to dark blue. The order holds in
+  greyscale and for colour-blind readers.
+* The help for the ordinal scales now says that, with one colour family, the
+  first level takes the darkest colour. It said the reverse. The colours have
+  not changed.
+* `islh_plotly()` converts every `islh_trend_plot()` line figure. It stopped
+  with "object 'x' not found" when no end label had to move aside.
 * The guides are easier to follow for R users who know no other programming
   language. The "Writing reports" guide no longer prints a table's raw HTML,
   and its figure example is no longer blank. Example chunks now start with

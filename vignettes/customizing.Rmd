@@ -98,61 +98,38 @@ baseline stays at the bottom of the panel.
 
 ## Add a target band
 
-A target is a range of values, so draw it as a band behind the trend. This
-example has a made-up target of 450 or fewer per 100,000:
+A target is a range of values. Give it to `islh_trend_plot()` as `target`, and
+the function draws a light band behind the lines. This example has a made-up
+target of 450 or fewer per 100,000:
 
-```{r target-band, fig.alt="The same line chart with a pale green band covering every rate of 450 or lower, labelled Meets target. Island Health was inside the band in 2015 and 2016, left it, returned in 2020 and 2021, and has been above it since 2022. BC is inside the band in every year."}
-target <- 450
-
-trend +
-  annotate(
-    "rect",
-    xmin = -Inf,
-    xmax = Inf,
-    ymin = -Inf,
-    ymax = target,
-    fill = islh_hex("green", 45),
-    alpha = 0.12
-  ) +
-  annotate(
-    "text",
-    x = 2024,
-    y = -Inf,
-    label = "Meets target",
-    hjust = 1,
-    vjust = -1,
-    size = 4.2,
-    fontface = "bold",
-    family = islh_font_family(),
-    colour = islh_hex("green", 30)
-  ) +
-  labs(
-    title = "Island Health has missed the target since 2022",
-    caption = "Target: 450 or fewer per 100,000. Simulated data."
-  )
+```{r target-band, fig.alt="The same line chart with a pale green band covering every rate of 450 or lower, labelled Meets target in the bottom right corner. Island Health was inside the band in 2015 and 2016, left it, returned in 2020 and 2021, and has been above it since 2022. BC is inside the band in every year."}
+islh_trend_plot(
+  two_lines,
+  target = c(-Inf, 450),
+  target_label = "Meets target",
+  title = "Island Health has missed the target since 2022",
+  caption = "Target: 450 or fewer per 100,000. Simulated data.",
+  y_title = "Rate per 100,000"
+)
 ```
 
-- **Use `-Inf` and `Inf`** for the sides that have no limit. The band then
-  reaches the edge of the panel. For a target with two limits, such as 400 to
-  450, give both as `ymin` and `ymax`.
-- **Keep `alpha` low.** The band is added last, so it draws on top of the
-  lines. At 0.12 they show through at close to full strength.
-- **Name the target in words.** Colour alone does not say what the band means
-  or which side of it is good. Give the exact target in the caption.
-- **Put the label where no line crosses it.** Here that is the bottom right
-  corner. `x = 2024` with `hjust = 1` ends the text at 2024, and `y = -Inf`
-  with `vjust = -1` lifts it just off the axis.
-- **Set `family` and `size`.** Older versions of ggplot2 do not take them from
-  the theme. In `annotate()` and `geom_text()`, `size` is in millimetres, not
-  points. One millimetre is about 2.85 points, so `size = 4.2` is about 12
-  points, the same as the line names.
+- **Use `-Inf` or `Inf`** for the side that has no limit. `c(-Inf, 450)` is 450
+  or lower, and `c(450, Inf)` is 450 or higher. For a target with two limits,
+  give both, as in `c(400, 450)`.
+- **Give one number for a single value.** `target = 450` draws a dotted line.
+- **Set the range that meets the target.** The band is green, which readers
+  take to mean on target.
+- **Leave out `target_label`** to have the target written for you, as in
+  "Target: 450 or lower". The words go where no line crosses them. If there is
+  no such place, they go in the caption.
 - **Check the axis when the target is far from the data.** The y axis
   stretches to include the target, which flattens the lines. If that hides the
   trend, state the target in the subtitle instead.
 
-For a single value rather than a range, use
-`geom_hline(yintercept = target, linetype = "dotted")` with a label. The BC line
-is already dashed.
+`target` works in every layout of `islh_trend_plot()`. The other figures do not
+have it. Add a line to them with
+`+ geom_hline(yintercept = 450, linetype = "dotted")`, and name the target in
+the caption.
 
 ## Stack bars of counts
 
@@ -239,21 +216,10 @@ segments lets a reader work out a hidden one.
 
 ## Map seven ordered classes
 
-`scale_fill_islh_ordinal()` stops at five classes, because steps of one hue
-get hard to match to a legend beyond that. **Combine classes if you can.**
-When the classification is fixed and must stay whole, use a ramp of two hues,
-from light fern to dark blue:
-
-```{r class-ramp}
-class_colours <- c(
-  islh_hex("fern", c(90, 75, 60)),
-  islh_hex("blue", c(50, 40, 30, 20))
-)
-class_colours
-```
-
-The number of each step is its lightness. These fall from 90 to 20, by at
-least 10 each time, so the order also holds in a greyscale print.
+One colour covers up to five classes. Beyond that, its steps get hard to match
+to a legend. **Combine classes if you can.** When the classification is fixed
+and must stay whole, give `scale_fill_islh_ordinal()` two colour families. It
+then runs from light fern to dark blue and takes up to seven classes.
 
 This example sorts the 14 local health areas into seven population sizes. The
 same code works for any ordered classification, as long as the column is a
@@ -277,16 +243,18 @@ map_data$size_class <- cut(
 )
 ```
 
-Next, tie each colour to its class and draw the map:
+Then draw the map with `family = c("fern", "blue")`:
 
 ```{r class-map, fig.width=7, fig.height=5.4, fig.alt="Map of Island Health's 14 local health areas in seven population classes, from light fern for under 5,000 to dark blue for 200,000 and over. Vancouver Island West is the only area in the lightest class and Greater Victoria the only one in the darkest. The largest group, four areas, has 50,000 to 99,999 people."}
-names(class_colours) <- levels(map_data$size_class)
-
 ggplot(map_data, aes(fill = size_class)) +
-  geom_sf(colour = islh_hex("grey", 40), linewidth = 0.25) +
-  scale_fill_manual(
-    values = class_colours,
-    limits = names(class_colours),
+  geom_sf(
+    colour = islh_hex("grey", 40),
+    linewidth = 0.25,
+    show.legend = TRUE
+  ) +
+  scale_fill_islh_ordinal(
+    family = c("fern", "blue"),
+    limits = levels(map_data$size_class),
     na.value = "white",
     name = "Population"
   ) +
@@ -305,8 +273,12 @@ ggplot(map_data, aes(fill = size_class)) +
   theme(legend.position = "right")
 ```
 
-- **`limits` keeps every class in the legend** and in order. Maps of different
-  years then share one legend, even when a class is empty in one of them.
+- **The first class is the lightest.** Each step is darker than the last by
+  about the same amount, so the order also holds in a greyscale print. Add
+  `reverse = TRUE` to make the first class the darkest.
+- **`limits` keeps every class, in order.** Without it, a class that is empty in
+  one year is dropped, and the other classes change colour. With it, and
+  `show.legend = TRUE`, maps of different years share one legend.
 - **`na.value = "white"`** keeps missing areas apart from the classes. The
   usual missing colour, Grey 90, is as light as Fern 90 in greyscale. If your
   map has missing or suppressed areas, label them as shown in
@@ -318,8 +290,9 @@ ggplot(map_data, aes(fill = size_class)) +
 - **Seven is the limit.** Label the areas or add a table when readers need to
   know the class of a certain area.
 
-For a single hue, use `islh_hex("blue", c(90, 75, 60, 50, 40, 30, 20))`.
-Neighbouring classes are then harder to tell apart.
+`family = c("cedar", "blue")` runs from light cedar to dark blue, for a second
+map that readers should not confuse with the first. With one family, such as the
+default blue, the first class is the darkest, so add `reverse = TRUE` on a map.
 
 ## What to leave alone
 
