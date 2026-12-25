@@ -24,6 +24,8 @@ islh_trend_plot(
   max_lines = 5,
   sort = TRUE,
   zero = "auto",
+  target = NULL,
+  target_label = NULL,
   title = NULL,
   subtitle = NULL,
   caption = NULL,
@@ -91,6 +93,14 @@ lowest. With \code{FALSE}, keep factor-level order or the order of the data.}
 \item{zero}{\code{"auto"} (the default) starts the value axis at zero when values
 sit near zero and frames the data cleanly otherwise; \code{TRUE} always starts
 at zero; \code{FALSE} always frames the data.}
+
+\item{target}{Optional target to mark: two numbers for a range, or one for a
+single value. Use \code{Inf} for a side with no limit, so \code{c(-Inf, 450)} is 450
+or lower. With \code{format = "percent"}, give proportions: \code{c(0.9, Inf)} is 90\%
+or higher. See the targets section.}
+
+\item{target_label}{Name for the target, such as \code{"Meets target"}. By
+default, it is written out, as in \code{"Target: 450 or lower"}.}
 
 \item{title, subtitle, caption}{Plot labels. On a slide, make the title the
 takeaway.}
@@ -172,6 +182,23 @@ that it uses \code{"hsda_spotlight"} when every group is a local health area,
 and \code{"dumbbell"} otherwise.
 }
 
+\section{Targets}{
+
+
+A range is drawn as a light green band behind the data, and a single value as
+a dotted green line. Green means on target, so set the range to the values
+that meet it.
+
+A figure with one panel names the target inside the band, or beside the line,
+where the words are clear of the data. When there is no such place, and in
+every figure with more than one panel or one row per area, the target is named
+in the notes above or below the figure.
+
+The value axis stretches to include the limits of the target. If that
+flattens the lines too much, leave \code{target} out and state the target in the
+subtitle.
+}
+
 \section{Data shape}{
 
 
@@ -199,6 +226,14 @@ trends <- islh_example_trends()
 islh_trend_plot(
   trends[trends$area \%in\% c("Island Health", "British Columbia"), ],
   title = "Island Health stays above the provincial rate",
+  y_title = "Rate per 100,000"
+)
+
+# The same, with a target of 450 or lower.
+islh_trend_plot(
+  trends[trends$area \%in\% c("Island Health", "British Columbia"), ],
+  target = c(-Inf, 450),
+  title = "Island Health has missed the target since 2022",
   y_title = "Rate per 100,000"
 )
 

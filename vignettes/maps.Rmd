@@ -114,8 +114,8 @@ left.
 ## Download current data
 
 For your own maps, `islandepi` downloads population and boundaries from the BC
-Data Catalogue. This code needs an internet connection, so this guide shows it
-but does not run it:
+Data Catalogue. This code needs an internet connection and the bcdata package,
+so this guide shows it but does not run it:
 
 ```{r retrieve, eval=FALSE}
 library(islandepi)
@@ -155,21 +155,79 @@ Health. The join keeps the Island Health areas and drops the rest.
 ## Clip the boundaries to land
 
 You can skip this step for the boundaries above, because they already follow the
-coastline. Other boundaries, such as census areas, often extend over the water.
-Cut those to the shape of the land first, then simplify them so the map draws
-faster. In this example, `my_boundaries` and `bc_land` are map files of your
-own:
+coastline. Other boundaries often extend over the water. The Capital Regional
+District, for example, runs out into the Juan de Fuca Strait. Cut those to the
+shape of the land first, then simplify them so the map draws faster.
+
+This example downloads three regional districts and the BC coastline from the BC
+Data Catalogue. It needs an internet connection and two packages that
+`islandbrand` does not install. To add them, run
+`install.packages(c("bcdata", "rmapshaper"))` once.
+
+`bcdc_query_geodata()` finds a map file by its catalogue number, `filter()`
+picks the rows you want, and `collect()` downloads them. `ADMIN_AREA_NAME` and
+`QCST_TAG` are column names in the two files:
+
+```{r clip-download, eval=FALSE}
+library(bcdata)
+
+district_names <- c(
+  "Capital Regional District",
+  "Cowichan Valley Regional District",
+  "Regional District of Nanaimo"
+)
+
+districts <- bcdc_query_geodata("d1aff64e-dbfe-45a6-af97-582b7f6418b9") |>
+  filter(ADMIN_AREA_NAME %in% district_names) |>
+  collect()
+
+# The coastline file also has shapes for the ocean, so keep only the land.
+land <- bcdc_query_geodata("af9ceee9-6545-423e-b5f7-75872968704c") |>
+  filter(QCST_TAG %in% c("MAINLAND", "ISLAND")) |>
+  collect()
+```
+
+`st_union()` joins the land into one shape, and `st_intersection()` keeps the
+part of each district that is on it. `ms_simplify()` then removes detail that
+is too fine to see. `keep = 0.05` keeps about 5% of the points that draw the
+outlines:
 
 ```{r clip, eval=FALSE}
-my_boundaries |>
-  sf::st_intersection(bc_land) |>
+clipped <- districts |>
+  sf::st_intersection(sf::st_union(land)) |>
   rmapshaper::ms_simplify(keep = 0.05, keep_shapes = TRUE)
+
+# Check the map in the Plots pane: the shapes should stop at the coast.
+plot(sf::st_geometry(clipped))
+
+# There should still be 3 rows, one for each district.
+nrow(clipped)
 ```
+
+R warns that "attribute variables are assumed to be spatially constant". You can
+ignore it here. It means that clipping changes the shapes and not the other
+columns, so a population or case count still describes the whole district.
 
 Use `rmapshaper::ms_simplify()` rather than `sf::st_simplify()`, which can leave
 gaps between neighbouring areas. `keep_shapes = TRUE` stops small areas from
-disappearing. `islandbrand` does not install rmapshaper, so install it yourself
-if you need it.
+disappearing.
+
+To clip map files of your own, read them with `sf::st_read()` and check three
+things:
+
+* **The land file holds only land, as filled shapes.** Some coastline files also
+  have shapes for the ocean, which leave the water in. Others hold only lines,
+  which leave no areas to map.
+* **Both files use the same projection.** If they do not, `st_intersection()`
+  stops with an error. `sf::st_transform(land, sf::st_crs(districts))` converts
+  the land to match.
+* **The land is one shape.** Without `st_union()`, you get a separate row for
+  every island. The three districts above come back as 218 rows.
+
+For census areas, Statistics Canada's
+[boundary files](https://www12.statcan.gc.ca/census-recensement/2021/geo/sip-pis/boundary-limites/index2021-eng.cfm?year=21)
+come in a version that is already cut to the coastline. Choose the cartographic
+files, not the digital ones.
 
 ## Map rates, and choose the breaks
 

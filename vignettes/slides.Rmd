@@ -190,6 +190,10 @@ islh_trend_plot(
 )
 ```
 
+To mark a target in any layout, add `target`. `target = c(-Inf, 450)` draws a
+light green band for 450 or lower. See
+[Customizing outputs](customizing.html#add-a-target-band) for an example.
+
 Use `format = "percent"` for proportions from 0 to 1, and `format = "count"`
 for whole numbers. For epidemic curves by case status, see `islh_epi_curve()`
 in the *Surveillance figures* guide.
