@@ -19,9 +19,9 @@
 #' | You give | The slide shows |
 #' |---|---|
 #' | One figure | The figure across the whole slide |
-#' | One figure with a `callout`, a `message` or both | The figure on the left, and a column on the right with the callout above the message |
+#' | One figure with a `callout`, a `message` or both | The figure on the left, and a column of boxes on the right |
 #' | Two figures | The figures side by side |
-#' | Two figures with a `message` | The figures side by side, with the message below them |
+#' | Two figures with a `message` | The figures side by side, with the message across the bottom |
 #' | Two figures with a `callout` | The figures side by side, and the column on the right |
 #'
 #' @param figure A plot, or a list of two plots to show side by side. The
@@ -30,12 +30,15 @@
 #' @param title The slide's title: the key message, such as "Island Health
 #'   stays above BC". Without it, the figure's own title moves to the slide.
 #'   With two figures, give a title here; each figure keeps its own above it.
-#' @param message Optional short message in plain language, beside the figure.
-#'   Say what the title does not, such as why it matters.
+#' @param subtitle Optional line under the title that says what the figure
+#'   measures, such as "Rate per 100,000 people, 2015 to 2024".
+#' @param message Optional short message in plain language, in a coloured
+#'   box. Say what the title does not, such as why it matters.
 #' @param callout Optional number tile from [islh_stat_callout()], or a list of
-#'   two. It is drawn to fit beside the figure.
+#'   two. The deck writes the tile's words and number as text in a light blue
+#'   box, sized to fit, so changes made to the tile with `+` do not carry over.
 #' @param section Optional name of the section the slide belongs to, written
-#'   small at the bottom right.
+#'   small at the bottom right, beside the slide number.
 #' @param notes Optional speaker notes. Give several strings for several
 #'   paragraphs, such as a short script and then the data sources.
 #' @param alt Optional alternative text for screen readers, one for each
@@ -53,6 +56,7 @@
 #' islh_slide(
 #'   islh_trend_plot(both),
 #'   title = "Island Health stays above the provincial rate",
+#'   subtitle = "Rate per 100,000 people, 2015 to 2024",
 #'   message = "The gap has not closed in ten years.",
 #'   callout = islh_stat_callout(
 #'     534.4,
@@ -68,6 +72,7 @@
 islh_slide <- function(
   figure,
   title = NULL,
+  subtitle = NULL,
   message = NULL,
   callout = NULL,
   section = NULL,
@@ -76,7 +81,7 @@ islh_slide <- function(
 ) {
   figures <- .islh_slide_figures(figure)
   n <- length(figures)
-  for (arg in c("title", "message", "section")) {
+  for (arg in c("title", "subtitle", "message", "section")) {
     .islh_check_label(get(arg), arg)
   }
 
@@ -113,6 +118,7 @@ islh_slide <- function(
     alt[i] <- options[!is.na(options)][1]
   }
 
+  subtitle <- .islh_one_string(subtitle)
   message <- .islh_one_string(message)
   section <- .islh_one_string(section)
   structure(
@@ -121,6 +127,7 @@ islh_slide <- function(
       # A title broken over lines for a figure is one line of text on a slide,
       # which wraps it to its own width.
       title = trimws(gsub("[[:space:]]+", " ", title)),
+      subtitle = if (!is.na(subtitle)) subtitle,
       message = if (!is.na(message)) message,
       callouts = .islh_slide_callouts(callout),
       section = if (!is.na(section)) section,
@@ -150,7 +157,8 @@ print.islh_slide <- function(x, ...) {
 #'
 #' Writes a PowerPoint deck from a list of slides, such as the population
 #' health status update. Each slide has its key message as the title, one or
-#' two figures, and room beside them for number callouts and a short message.
+#' two figures, boxes beside them for number callouts and a short message, and
+#' a footer with the section's name and the slide number.
 #' Every figure is drawn at the size of its space, so nothing is stretched and
 #' text keeps one size across the deck.
 #'
@@ -162,14 +170,21 @@ print.islh_slide <- function(x, ...) {
 #' The deck takes the template's layouts, colours and fonts. Slides already in
 #' the template are left out, and the template file itself is never changed.
 #'
+#' @section Changing the deck in PowerPoint:
+#'
+#' Titles, messages, callouts and the footer are ordinary text boxes, so you can
+#' edit, move and recolour them in PowerPoint. Figures are pictures: change
+#' those in R and build the deck again. Building again replaces edits made in
+#' PowerPoint, so finish the figures first.
+#'
 #' @section Text sizes:
 #'
-#' On a standard 13.33-inch slide, titles are 28 points and a figure's
+#' On a standard 13.33-inch slide, titles are 30 points and a figure's
 #' 13-point text is drawn at about 23 points, or smaller when two figures share
 #' the slide. A larger slide gets larger text to match. A long title gets a
 #' second line, and the figures are drawn shorter to make room.
 #'
-#' Messages use one size across the deck, from 28 points down to 18: the
+#' Messages use one size across the deck, from 26 points down to 16: the
 #' largest that the longest message allows. A shorter message makes all of them
 #' larger.
 #'
@@ -184,7 +199,10 @@ print.islh_slide <- function(x, ...) {
 #'   `.pptx`. If it is not in your RStudio project folder, give the folder too,
 #'   such as `"templates/island-health.potx"`.
 #' @param deck_title,deck_subtitle Optional text for a title slide at the
-#'   start. With no `deck_title`, the deck starts at the first figure.
+#'   start. With no `deck_title`, the deck starts at the first figure. The
+#'   title also shows at the bottom left of every slide.
+#' @param accent Colour of the message boxes: `"thistle"` (purple), `"blue"`,
+#'   `"fern"` (green) or `"cedar"` (brown).
 #' @param layout Name of the template layout to use for the figure slides.
 #'   By default, the first of "Text + Chart" (the Island Health template),
 #'   "Title and Content" and "Title Only" that the template has.
@@ -212,8 +230,9 @@ print.islh_slide <- function(x, ...) {
 #'
 #'   slides <- list(
 #'     islh_slide(
-#'       islh_trend_plot(both, y_title = "Rate per 100,000"),
+#'       islh_trend_plot(both),
 #'       title = "Island Health stays above the provincial rate",
+#'       subtitle = "Rate per 100,000 people, 2015 to 2024",
 #'       message = "The gap has not closed in ten years.",
 #'       callout = islh_stat_callout(
 #'         534.4,
@@ -251,6 +270,7 @@ islh_pptx_deck <- function(
   template,
   deck_title = NULL,
   deck_subtitle = NULL,
+  accent = c("thistle", "blue", "fern", "cedar"),
   layout = NULL,
   text_scale = NULL,
   overwrite = FALSE
@@ -261,6 +281,7 @@ islh_pptx_deck <- function(
 
   # Everything is checked before the first figure is drawn: a deck can take a
   # while, and a mistake on the last slide should not cost that time.
+  accent <- match.arg(accent)
   overwrite <- .islh_check_flag(overwrite, "overwrite")
   .islh_check_deck_files(filename, template, overwrite)
   if (!is.null(text_scale)) {
@@ -310,6 +331,8 @@ islh_pptx_deck <- function(
       plans[[i]],
       spec,
       text_scale = text_scale,
+      accent = accent,
+      deck_title = deck_title,
       images = file.path(drawn, paste0("slide-", i))
     )
   }
@@ -509,7 +532,7 @@ islh_pptx_deck <- function(
 }
 
 .islh_is_callout <- function(x) {
-  inherits(x, "ggplot") && isTRUE(attr(x, "islh_callout", exact = TRUE))
+  inherits(x, "ggplot") && is.list(attr(x, "islh_callout", exact = TRUE))
 }
 
 # Reading and drawing plots ----------------------------------------------------
@@ -676,37 +699,12 @@ islh_pptx_deck <- function(
     .islh_deck_title_style(x, layout, title_row$ph_label)
   )
 
-  below <- props[
-    !is_title &
-      !props$type %in% c("dt", "ftr", "sldNum") &
-      props$offy >= title$top + title$height / 2,
-    ,
-    drop = FALSE
-  ]
-  content <- if (nrow(below) > 0L) {
-    left <- min(below$offx)
-    top <- min(below$offy)
-    list(
-      left = left,
-      top = top,
-      width = max(below$offx + below$cx) - left,
-      height = max(below$offy + below$cy) - top
-    )
-  } else {
-    top <- title$top + title$height
-    list(
-      left = title$left,
-      top = top,
-      width = title$width,
-      height = officer::slide_size(x)$height - 0.6 - top
-    )
-  }
   size <- officer::slide_size(x)
   list(
     layout = layout,
     master = master,
     title = title,
-    content = content,
+    width = size$width,
     height = size$height,
     # Sizes are chosen for a standard 13.33-inch slide. A larger one, such as
     # the 20-inch PHS canvas, is shown on the same screen, so everything on it
@@ -746,33 +744,24 @@ islh_pptx_deck <- function(
   )
 }
 
-# Moves the top of a box down to `top`, keeping its bottom where it is.
-.islh_deck_below <- function(box, top) {
-  shift <- max(0, top - box$top)
-  box$top <- box$top + shift
-  box$height <- box$height - shift
-  box
-}
-
 # Where everything goes on each slide, worked out before anything is drawn so
 # that messages can share one size.
 .islh_deck_plans <- function(slides, spec, call = rlang::caller_env()) {
-  plans <- lapply(slides, .islh_deck_plan, spec = spec, call = call)
-  sizes <- vapply(
-    plans,
-    function(plan) if (is.null(plan$message)) NA_real_ else plan$message$size,
-    numeric(1)
-  )
-  if (all(is.na(sizes))) {
-    return(plans)
+  plan_all <- function(size = NULL) {
+    lapply(
+      slides,
+      .islh_deck_plan,
+      spec = spec,
+      message_size = size,
+      call = call
+    )
   }
-  size <- min(sizes, na.rm = TRUE)
-  lapply(seq_along(slides), function(i) {
-    if (is.na(sizes[i])) {
-      return(plans[[i]])
-    }
-    .islh_deck_plan(slides[[i]], spec, message_size = size, call = call)
-  })
+  # The first pass only finds the size, so its warnings would come twice.
+  sizes <- unlist(lapply(
+    suppressWarnings(plan_all()),
+    function(plan) plan$message$size
+  ))
+  plan_all(if (length(sizes) > 0L) min(sizes))
 }
 
 .islh_deck_plan <- function(
@@ -782,16 +771,20 @@ islh_pptx_deck <- function(
   call = rlang::caller_env()
 ) {
   grow <- spec$grow
-  gap <- 0.35 * grow
+  margin <- 0.6 * grow
+  gap <- 0.3 * grow
+  width <- spec$width - 2 * margin
   name <- slide$title
 
-  title_size <- 28 * grow
-  lines <- .islh_deck_lines(slide$title, title_size, spec$title)
+  # The title starts higher than in most templates, which leaves the figure
+  # more of the slide.
+  title_size <- 30 * grow
   title <- spec$title
-  title$height <- max(
-    title$height,
-    0.1 + lines * .islh_line_height(title_size)
-  )
+  title$left <- margin
+  title$width <- width
+  title$top <- 0.42 * grow
+  lines <- .islh_deck_lines(slide$title, title_size, title)
+  title$height <- 0.1 * grow + lines * .islh_line_height(title_size)
   if (lines > 2L) {
     .islh_warn(c(
       "The title of slide {.val {name}} takes {lines} lines, which leaves less
@@ -799,17 +792,27 @@ islh_pptx_deck <- function(
       i = "Shorten it to one or two."
     ))
   }
+  top <- title$top + title$height
 
-  area <- .islh_deck_below(spec$content, title$top + title$height)
-  if (!is.null(slide$section)) {
-    # The section's name sits under the content, near the bottom edge.
-    area$height <- min(area$height, spec$height - 0.7 * grow - area$top)
+  subtitle <- NULL
+  if (!is.null(slide$subtitle)) {
+    subtitle <- list(left = margin, top = top, width = width)
+    subtitle$size <- 18 * grow
+    lines <- .islh_deck_lines(slide$subtitle, subtitle$size, subtitle, 0)
+    subtitle$height <- lines * .islh_line_height(subtitle$size)
+    top <- top + subtitle$height
   }
+
+  footer <- list(left = 0, width = spec$width, height = 0.42 * grow)
+  footer$top <- spec$height - footer$height
+
+  area <- list(left = margin, top = top + 0.6 * gap, width = width)
+  area$height <- footer$top - 0.8 * gap - area$top
   if (area$height < 2 * grow) {
     .islh_abort(
       c(
         "The title of slide {.val {name}} leaves no room for the figure.",
-        i = "Shorten the title, or choose another {.arg layout}."
+        i = "Shorten the title."
       ),
       call = call
     )
@@ -819,57 +822,53 @@ islh_pptx_deck <- function(
   n_callouts <- length(slide$callouts)
   has_message <- !is.null(slide$message)
   message <- NULL
-  tiles <- list()
+  cards <- list()
 
   if (n_callouts > 0L || (has_message && n == 1L)) {
-    # A column on the right, narrower beside two figures.
+    # A column on the right, narrower beside two figures. Its boxes share the
+    # figure's height, so both sides of the slide end on the same line.
     column <- area
-    column$width <- (if (n == 1L) 0.3 else 0.25) * area$width
+    column$width <- (if (n == 1L) 0.29 else 0.24) * area$width
     column$left <- area$left + area$width - column$width
     area$width <- area$width - column$width - gap
 
-    # A tile keeps the shape of the "phs_callout" preset. Two tiles that do
-    # not fit are drawn smaller.
-    shape <- .islh_save_presets$phs_callout
-    ratio <- shape[["height"]] / shape[["width"]]
-    below <- if (has_message) 1.6 * grow + gap else 0
-    room <- column$height - below - (n_callouts - 1L) * gap / 2
-    width <- min(column$width, room / max(n_callouts, 1L) / ratio)
-    tiles <- lapply(seq_len(n_callouts), function(i) {
-      list(
-        left = column$left,
-        top = column$top + (i - 1L) * (width * ratio + gap / 2),
-        width = width,
-        height = width * ratio
-      )
-    })
-    used <- if (n_callouts > 0L) {
-      last <- tiles[[n_callouts]]
-      last$top + last$height - column$top
-    } else {
-      0
-    }
+    n_boxes <- n_callouts + has_message
+    space <- gap / 2
+    each <- (column$height - (n_boxes - 1L) * space) / n_boxes
     if (has_message) {
       message <- column
-      message$top <- column$top + used + if (used > 0) gap else 0
-      message$height <- column$height - (message$top - column$top)
+      message$height <- each
+      message <- .islh_deck_fit(slide$message, message, message_size, grow)
+      if (n_callouts > 0L) {
+        # A longer message takes room from the callouts, down to 1.4 inches.
+        most <- column$height - n_callouts * (1.4 * grow + space)
+        message$height <- max(each, min(message$needs, most))
+        message$top <- column$top + column$height - message$height
+      }
+      each <- (column$height - message$height - n_callouts * space) /
+        max(n_callouts, 1L)
     }
+    cards <- lapply(seq_len(n_callouts), function(i) {
+      card <- column
+      card$height <- each
+      card$top <- column$top + (i - 1L) * (each + space)
+      card
+    })
   } else if (has_message) {
-    # Two figures leave no column, so the message runs below them: two lines
-    # at most.
+    # Two figures leave no column, so the message runs below them, in two
+    # lines at most.
     message <- area
-    message$height <- 2 * .islh_line_height(22 * grow)
+    message$height <- 2 * .islh_line_height(22 * grow) + 0.3 * grow
+    message <- .islh_deck_fit(slide$message, message, message_size, grow)
+    message$height <- min(message$height, message$needs)
     message$top <- area$top + area$height - message$height
     area$height <- area$height - message$height - gap / 2
   }
-
-  if (has_message) {
-    message <- .islh_deck_fit(slide$message, message, message_size, grow, name)
-    if (n_callouts == 0L && n == 1L) {
-      # A message on its own sits halfway down the figure.
-      message$top <- message$top + (message$height - message$needs) / 2
-    }
-    message$height <- message$needs
+  if (has_message && message$needs > message$height + 0.01) {
+    .islh_warn(c(
+      "The message on slide {.val {name}} is too long for its space.",
+      i = "Shorten it, or move the detail to {.arg notes}."
+    ))
   }
 
   each <- (area$width - (n - 1L) * gap) / n
@@ -889,7 +888,7 @@ islh_pptx_deck <- function(
       .islh_deck_lines,
       integer(1),
       size = heading_size,
-      title = list(width = each, caps = FALSE, spacing = 0),
+      title = list(width = each),
       inset = 0
     )
     height <- max(lines) * .islh_line_height(heading_size)
@@ -907,34 +906,81 @@ islh_pptx_deck <- function(
   list(
     title = title,
     title_size = title_size,
+    subtitle = subtitle,
     headings = headings,
     heading_size = heading_size,
     figures = figures,
-    tiles = tiles,
-    message = message
+    cards = cards,
+    message = message,
+    footer = footer
   )
 }
 
-# The largest size from 28 points down to 18 at which a message fits its box.
-.islh_deck_fit <- function(text, box, size, grow, name) {
+# The largest size from 26 points down to 16 at which a message fits its box,
+# and the height it needs at that size.
+.islh_deck_fit <- function(text, box, size, grow) {
+  inset <- 0.2 * grow
   height <- function(size) {
-    lines <- .islh_deck_lines(text, size, c(box, caps = FALSE, spacing = 0), 0)
-    lines * .islh_line_height(size)
+    .islh_deck_lines(text, size, box, 2 * inset) *
+      .islh_line_height(size) +
+      1.5 * inset
   }
   if (is.null(size)) {
-    sizes <- seq(28, 18, by = -1) * grow
+    sizes <- seq(26, 16, by = -1) * grow
     fits <- vapply(sizes, height, numeric(1)) <= box$height + 0.01
-    if (!any(fits)) {
-      .islh_warn(c(
-        "The message on slide {.val {name}} is too long for its space.",
-        i = "Shorten it, or move the detail to {.arg notes}."
-      ))
-    }
-    size <- if (any(fits)) sizes[fits][1] else 18 * grow
+    size <- if (any(fits)) sizes[fits][1] else 16 * grow
   }
   box$size <- size
   box$needs <- height(size)
   box
+}
+
+# The lines of a callout, sized to fill its card without spilling out of it.
+.islh_deck_card <- function(callout, card, grow) {
+  size <- c(label = 16, number = 48, unit = 14, note = 15) * grow
+  number <- paste(c(callout$arrow, callout$number), collapse = " ")
+  text <- list(
+    label = callout$label,
+    number = number,
+    unit = callout$unit,
+    note = callout$note
+  )
+  text <- text[!vapply(text, is.null, logical(1))]
+  fits <- function(scale) {
+    lines <- vapply(
+      names(text),
+      function(part) {
+        .islh_deck_lines(text[[part]], size[[part]] * scale, card, 0.4 * grow)
+      },
+      integer(1)
+    )
+    height <- sum(lines * .islh_line_height(size[names(text)] * scale))
+    # A number broken over two lines cannot be read as one.
+    lines[["number"]] == 1L && height + 0.2 * grow <= card$height
+  }
+  scales <- seq(1.3, 0.6, by = -0.05)
+  scale <- c(scales[vapply(scales, fits, logical(1))], 0.6)[1]
+  size <- size * scale
+
+  ink <- islh_hex("blue", 20)
+  grey <- islh_hex("grey", 25)
+  run <- .islh_deck_run
+  lines <- list(
+    label = list(run(callout$label, size[["label"]], grey, bold = TRUE)),
+    number = c(
+      if (!is.null(callout$arrow)) {
+        list(run(
+          paste0(callout$arrow, " "),
+          size[["number"]] * 0.6,
+          callout$arrow_colour
+        ))
+      },
+      list(run(callout$number, size[["number"]], ink, bold = TRUE))
+    ),
+    unit = list(run(callout$unit, size[["unit"]], grey)),
+    note = list(run(callout$note, size[["note"]], grey))
+  )
+  unname(lines[names(text)])
 }
 
 # Puts everything on the current slide. Screen readers follow this order.
@@ -944,11 +990,27 @@ islh_pptx_deck <- function(
   plan,
   spec,
   text_scale,
+  accent,
+  deck_title,
   images,
   call = rlang::caller_env()
 ) {
+  grow <- spec$grow
   name <- slide$title
-  x <- .islh_deck_put_text(x, name, plan$title, size = plan$title_size)
+  run <- .islh_deck_run
+  x <- .islh_deck_put_title(x, name, plan$title, size = plan$title_size)
+  if (!is.null(slide$subtitle)) {
+    x <- .islh_deck_put_box(
+      x,
+      list(list(run(
+        slide$subtitle,
+        plan$subtitle$size,
+        islh_hex("grey", 30)
+      ))),
+      plan$subtitle,
+      label = "Subtitle"
+    )
+  }
 
   figures <- slide$figures
   is_plot <- !vapply(figures, is.character, logical(1))
@@ -958,20 +1020,23 @@ islh_pptx_deck <- function(
     text_scale <- .islh_deck_scale(
       figures[is_plot],
       plan$figures[is_plot],
-      grow = spec$grow,
+      grow = grow,
       title = name
     )
   }
   for (i in seq_along(figures)) {
     box <- plan$figures[[i]]
     if (!is.null(plan$headings) && !is.na(plan$headings[i])) {
-      x <- .islh_deck_put_text(
+      x <- .islh_deck_put_box(
         x,
-        plan$headings[i],
-        c(box$heading, label = paste("Figure title", i)),
-        size = plan$heading_size,
-        colour = islh_hex("blue", 20),
-        bold = TRUE
+        list(list(run(
+          plan$headings[i],
+          plan$heading_size,
+          islh_hex("blue", 20),
+          bold = TRUE
+        ))),
+        box$heading,
+        label = paste("Figure title", i)
       )
     }
     if (is_plot[i]) {
@@ -1000,54 +1065,63 @@ islh_pptx_deck <- function(
     )
   }
 
-  shape <- .islh_save_presets$phs_callout
   for (i in seq_along(slide$callouts)) {
-    box <- plan$tiles[[i]]
-    image <- paste0(images, "-callout-", i, ".png")
-    tile <- slide$callouts[[i]]
-    .islh_deck_draw(
-      tile,
-      image,
-      box,
-      # The text a tile holds at its preset size, scaled with the tile.
-      text_scale = shape[["text_scale"]] * box$width / shape[["width"]],
-      title = name,
-      call = call
-    )
-    x <- islh_pptx_place(
+    card <- plan$cards[[i]]
+    callout <- attr(slide$callouts[[i]], "islh_callout", exact = TRUE)
+    x <- .islh_deck_put_box(
       x,
-      image,
-      left = box$left,
-      top = box$top,
-      alt = .islh_plot_alt(tile)
+      .islh_deck_card(callout, card, grow),
+      card,
+      label = paste("Callout", i),
+      fill = islh_hex("blue", 96),
+      inset = 0.2 * grow
     )
   }
 
   if (!is.null(slide$message)) {
-    x <- .islh_deck_put_text(
+    x <- .islh_deck_put_box(
       x,
-      slide$message,
-      c(plan$message, label = "Message"),
-      size = plan$message$size,
-      colour = islh_hex("grey", 15)
+      list(list(run(slide$message, plan$message$size, "#FFFFFF"))),
+      plan$message,
+      label = "Message",
+      fill = islh_hex(accent, 30),
+      inset = 0.2 * grow
     )
   }
-  if (!is.null(slide$section)) {
-    x <- .islh_deck_put_text(
+
+  footer <- plan$footer
+  put_footer <- function(x, runs, label, align, fill = NULL) {
+    .islh_deck_put_box(
       x,
-      slide$section,
-      list(
-        left = spec$content$left,
-        top = spec$height - 0.6 * spec$grow,
-        width = spec$content$width,
-        height = .islh_line_height(14 * spec$grow),
-        label = "Section"
-      ),
-      size = 14 * spec$grow,
-      colour = islh_hex("grey", 30),
-      align = "r"
+      list(runs),
+      footer,
+      label = label,
+      fill = fill,
+      inset = 0.6 * grow,
+      align = align
     )
   }
+  small <- function(text, field = FALSE) {
+    run(text, 13 * grow, "#FFFFFF", field = field)
+  }
+  x <- put_footer(
+    x,
+    list(small(deck_title %||% "")),
+    "Footer",
+    "l",
+    fill = islh_hex("blue", 20)
+  )
+  x <- put_footer(
+    x,
+    c(
+      if (!is.null(slide$section)) {
+        list(small(paste0(slide$section, "   |   ")))
+      },
+      list(small("1", field = TRUE))
+    ),
+    "Section and slide number",
+    "r"
+  )
   if (!is.null(slide$notes)) {
     x <- officer::set_notes(
       x,
@@ -1068,11 +1142,11 @@ islh_pptx_deck <- function(
 # How many lines a title wraps to in its placeholder. Measured as bold, the
 # widest it can be, so a title is given too much room rather than too little.
 .islh_deck_lines <- function(text, size, title, inset = 0.2) {
-  if (title$caps) {
+  if (isTRUE(title$caps)) {
     text <- toupper(text)
   }
   width <- function(x) {
-    .islh_text_width_pt(x, size) + nchar(x) * title$spacing
+    .islh_text_width_pt(x, size) + nchar(x) * (title$spacing %||% 0)
   }
   words <- strsplit(text, " ", fixed = TRUE)[[1]]
   # PowerPoint insets text by a tenth of an inch on each side.
@@ -1091,66 +1165,34 @@ islh_pptx_deck <- function(
   lines
 }
 
-# Writes text on the current slide: into a placeholder of its layout, whose
-# look it keeps, or, when `box` names none, into a plain text box of the given
-# colour. officer sets a text size only together with a colour, and then turns
-# the layout's capitals off, so the shape is written here.
-.islh_deck_put_text <- function(
-  x,
+# Text that is safe inside a slide's XML.
+.islh_deck_escape <- function(x) {
+  x <- gsub("&", "&amp;", x, fixed = TRUE)
+  x <- gsub("<", "&lt;", x, fixed = TRUE)
+  x <- gsub(">", "&gt;", x, fixed = TRUE)
+  gsub("\"", "&quot;", x, fixed = TRUE)
+}
+
+# A stretch of text in one size and colour. A `field` is the slide's own
+# number, which PowerPoint keeps up to date when slides move.
+.islh_deck_run <- function(
   text,
-  box,
   size = NULL,
   colour = NULL,
-  align = "l",
-  bold = FALSE
+  bold = FALSE,
+  field = FALSE
 ) {
-  escape <- function(x) {
-    x <- gsub("&", "&amp;", x, fixed = TRUE)
-    x <- gsub("<", "&lt;", x, fixed = TRUE)
-    x <- gsub(">", "&gt;", x, fixed = TRUE)
-    gsub("\"", "&quot;", x, fixed = TRUE)
+  if (is.null(text)) {
+    return(NULL)
   }
-  emu <- function(inches) {
-    format(round(inches * 914400), scientific = FALSE, trim = TRUE)
-  }
-  in_layout <- !is.null(box$ph)
-  schema <- "http://schemas.openxmlformats.org/"
-  shape <- paste0(
-    '<p:sp xmlns:a="',
-    schema,
-    'drawingml/2006/main" xmlns:r="',
-    schema,
-    'officeDocument/2006/relationships" xmlns:p="',
-    schema,
-    'presentationml/2006/main"><p:nvSpPr><p:cNvPr id="0" name="',
-    escape(box$label),
-    '"/>',
-    if (in_layout) {
-      '<p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr>'
-    } else {
-      '<p:cNvSpPr txBox="1"/>'
+  tag <- if (field) "a:fld" else "a:r"
+  paste0(
+    "<",
+    tag,
+    if (field) {
+      ' id="{B6F15528-21DE-4FAA-801E-634DDDAF4B2B}" type="slidenum"'
     },
-    "<p:nvPr>",
-    box$ph,
-    '</p:nvPr></p:nvSpPr><p:spPr><a:xfrm><a:off x="',
-    emu(box$left),
-    '" y="',
-    emu(box$top),
-    '"/><a:ext cx="',
-    emu(box$width),
-    '" cy="',
-    emu(box$height),
-    '"/></a:xfrm>',
-    if (!in_layout) '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>',
-    "</p:spPr><p:txBody>",
-    if (in_layout) {
-      "<a:bodyPr/>"
-    } else {
-      '<a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" bIns="0"/>'
-    },
-    "<a:lstStyle/><a:p>",
-    if (!in_layout) sprintf('<a:pPr algn="%s"/>', align),
-    '<a:r><a:rPr lang="en-CA"',
+    '><a:rPr lang="en-CA"',
     if (!is.null(size)) sprintf(' sz="%d"', round(size * 100)),
     if (bold) ' b="1"',
     ">",
@@ -1161,8 +1203,125 @@ islh_pptx_deck <- function(
       )
     },
     "</a:rPr><a:t>",
-    escape(text),
-    "</a:t></a:r></a:p></p:txBody></p:sp>"
+    .islh_deck_escape(text),
+    "</a:t></",
+    tag,
+    ">"
+  )
+}
+
+# Fills a placeholder of the slide's layout, whose look it keeps. officer sets
+# a text size only together with a colour, and then turns the layout's capitals
+# off, so the shape is written here.
+.islh_deck_put_title <- function(x, text, box, size = NULL) {
+  .islh_deck_put_shape(
+    x,
+    box,
+    label = box$label,
+    kind = '<p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr>',
+    placeholder = box$ph,
+    body = paste0(
+      "<a:bodyPr/><a:lstStyle/><a:p>",
+      .islh_deck_run(text, size),
+      "</a:p>"
+    )
+  )
+}
+
+# A text box, filled when a colour is given, holding one paragraph for each
+# item of `paragraphs`. Filled boxes centre their text from top to bottom.
+.islh_deck_put_box <- function(
+  x,
+  paragraphs,
+  box,
+  label,
+  fill = NULL,
+  inset = 0,
+  align = "l"
+) {
+  emu <- .islh_deck_emu
+  .islh_deck_put_shape(
+    x,
+    box,
+    label = label,
+    kind = '<p:cNvSpPr txBox="1"/>',
+    style = if (!is.null(fill)) {
+      sprintf(
+        '<a:solidFill><a:srgbClr val="%s"/></a:solidFill>',
+        sub("#", "", fill, fixed = TRUE)
+      )
+    },
+    body = paste0(
+      sprintf(
+        '<a:bodyPr wrap="square" lIns="%s" rIns="%s" tIns="0" bIns="0"',
+        emu(inset),
+        emu(inset)
+      ),
+      if (inset > 0) ' anchor="ctr"',
+      "/><a:lstStyle/>",
+      paste(
+        vapply(
+          paragraphs,
+          function(runs) {
+            paste0(
+              sprintf('<a:p><a:pPr algn="%s"/>', align),
+              paste(unlist(runs), collapse = ""),
+              "</a:p>"
+            )
+          },
+          character(1)
+        ),
+        collapse = ""
+      )
+    )
+  )
+}
+
+# PowerPoint measures in units of 914,400 to the inch.
+.islh_deck_emu <- function(inches) {
+  format(round(inches * 914400), scientific = FALSE, trim = TRUE)
+}
+
+.islh_deck_put_shape <- function(
+  x,
+  box,
+  label,
+  kind,
+  body,
+  placeholder = NULL,
+  style = NULL
+) {
+  emu <- .islh_deck_emu
+  schema <- "http://schemas.openxmlformats.org/"
+  shape <- paste0(
+    '<p:sp xmlns:a="',
+    schema,
+    'drawingml/2006/main" xmlns:r="',
+    schema,
+    'officeDocument/2006/relationships" xmlns:p="',
+    schema,
+    'presentationml/2006/main"><p:nvSpPr><p:cNvPr id="0" name="',
+    .islh_deck_escape(label),
+    '"/>',
+    kind,
+    "<p:nvPr>",
+    placeholder,
+    '</p:nvPr></p:nvSpPr><p:spPr><a:xfrm><a:off x="',
+    emu(box$left),
+    '" y="',
+    emu(box$top),
+    '"/><a:ext cx="',
+    emu(box$width),
+    '" cy="',
+    emu(box$height),
+    '"/></a:xfrm>',
+    if (is.null(placeholder)) {
+      '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>'
+    },
+    style,
+    "</p:spPr><p:txBody>",
+    body,
+    "</p:txBody></p:sp>"
   )
   officer::ph_with(
     x,
@@ -1172,7 +1331,7 @@ islh_pptx_deck <- function(
       top = box$top,
       width = box$width,
       height = box$height,
-      newlabel = box$label
+      newlabel = label
     )
   )
 }
@@ -1217,7 +1376,7 @@ islh_pptx_deck <- function(
     )
     size <- if (any(fits)) sizes[fits][1] else 20
   }
-  x <- .islh_deck_put_text(x, title, box, size = size)
+  x <- .islh_deck_put_title(x, title, box, size = size)
 
   if (!is.null(subtitle)) {
     row <- props[which(props$type == "subTitle")[1], , drop = FALSE]
@@ -1227,7 +1386,7 @@ islh_pptx_deck <- function(
         call = call
       )
     }
-    x <- .islh_deck_put_text(
+    x <- .islh_deck_put_title(
       x,
       subtitle,
       c(.islh_pptx_box(row), list(label = row$ph_label, ph = row$ph))

@@ -2,12 +2,12 @@
 
 * New `islh_pptx_deck()` and `islh_slide()` build a slide deck in the format of
   the population health status (PHS) update. Each slide has its key message as
-  the title, one or two figures, and number callouts and a short message beside
-  them. Slides can also have a section name, alternative text and speaker
-  notes. Every figure is drawn to fit its space in your PowerPoint template, so
+  the title, one or two figures, and boxes beside them for number callouts and
+  a short message. A footer holds the section name and slide number. Slides can
+  also have alternative text and speaker notes. All the words stay editable in
+  PowerPoint. Every figure is drawn to fit its space in your PowerPoint template, so
   nothing is stretched.
-* `islh_stat_callout()` writes alternative text for its tile, which the deck
-  passes on to screen readers.
+* `islh_stat_callout()` writes alternative text for its tile.
 * `islh_bar_compare()` no longer cuts off the longest bar's label on a narrow
   figure.
 * `islh_save_plot()` warns when a crowded figure is saved too short, and says

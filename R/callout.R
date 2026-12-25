@@ -357,8 +357,18 @@ islh_stat_callout <- function(
       plot.margin = ggplot2::margin(8, 10, 8, 10)
     ) +
     ggplot2::labs(alt = .islh_callout_alt(label, write(value), unit, note))
-  # islh_slide() puts tiles beside a figure, so it has to tell them apart.
-  attr(plot, "islh_callout") <- TRUE
+  # A slide deck writes the tile as text that can be edited in PowerPoint, so
+  # it needs the words behind the picture.
+  attr(plot, "islh_callout") <- list(
+    label = label,
+    arrow = if (has_arrow) {
+      switch(direction, higher = "\u25b2", lower = "\u25bc", "=")
+    },
+    arrow_colour = arrow_colour,
+    number = write(value),
+    unit = unit,
+    note = if (!is.null(note)) gsub("\n", " ", note, fixed = TRUE)
+  )
   plot
 }
 

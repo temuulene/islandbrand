@@ -7,6 +7,7 @@
 islh_slide(
   figure,
   title = NULL,
+  subtitle = NULL,
   message = NULL,
   callout = NULL,
   section = NULL,
@@ -23,14 +24,18 @@ file name of a figure saved with \code{\link[=islh_save_plot]{islh_save_plot()}}
 stays above BC". Without it, the figure's own title moves to the slide.
 With two figures, give a title here; each figure keeps its own above it.}
 
-\item{message}{Optional short message in plain language, beside the figure.
-Say what the title does not, such as why it matters.}
+\item{subtitle}{Optional line under the title that says what the figure
+measures, such as "Rate per 100,000 people, 2015 to 2024".}
+
+\item{message}{Optional short message in plain language, in a coloured
+box. Say what the title does not, such as why it matters.}
 
 \item{callout}{Optional number tile from \code{\link[=islh_stat_callout]{islh_stat_callout()}}, or a list of
-two. It is drawn to fit beside the figure.}
+two. The deck writes the tile's words and number as text in a light blue
+box, sized to fit, so changes made to the tile with \code{+} do not carry over.}
 
 \item{section}{Optional name of the section the slide belongs to, written
-small at the bottom right.}
+small at the bottom right, beside the slide number.}
 
 \item{notes}{Optional speaker notes. Give several strings for several
 paragraphs, such as a short script and then the data sources.}
@@ -52,9 +57,9 @@ sizes or positions to work out.
 The layout follows from what you give:\tabular{ll}{
    You give \tab The slide shows \cr
    One figure \tab The figure across the whole slide \cr
-   One figure with a \code{callout}, a \code{message} or both \tab The figure on the left, and a column on the right with the callout above the message \cr
+   One figure with a \code{callout}, a \code{message} or both \tab The figure on the left, and a column of boxes on the right \cr
    Two figures \tab The figures side by side \cr
-   Two figures with a \code{message} \tab The figures side by side, with the message below them \cr
+   Two figures with a \code{message} \tab The figures side by side, with the message across the bottom \cr
    Two figures with a \code{callout} \tab The figures side by side, and the column on the right \cr
 }
 }
@@ -65,6 +70,7 @@ both <- subset(trends, area \%in\% c("Island Health", "British Columbia"))
 islh_slide(
   islh_trend_plot(both),
   title = "Island Health stays above the provincial rate",
+  subtitle = "Rate per 100,000 people, 2015 to 2024",
   message = "The gap has not closed in ten years.",
   callout = islh_stat_callout(
     534.4,

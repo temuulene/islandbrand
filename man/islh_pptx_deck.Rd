@@ -10,6 +10,7 @@ islh_pptx_deck(
   template,
   deck_title = NULL,
   deck_subtitle = NULL,
+  accent = c("thistle", "blue", "fern", "cedar"),
   layout = NULL,
   text_scale = NULL,
   overwrite = FALSE
@@ -26,7 +27,11 @@ also be a plot that has a title.}
 such as \code{"templates/island-health.potx"}.}
 
 \item{deck_title, deck_subtitle}{Optional text for a title slide at the
-start. With no \code{deck_title}, the deck starts at the first figure.}
+start. With no \code{deck_title}, the deck starts at the first figure. The
+title also shows at the bottom left of every slide.}
+
+\item{accent}{Colour of the message boxes: \code{"thistle"} (purple), \code{"blue"},
+\code{"fern"} (green) or \code{"cedar"} (brown).}
 
 \item{layout}{Name of the template layout to use for the figure slides.
 By default, the first of "Text + Chart" (the Island Health template),
@@ -46,7 +51,8 @@ instead, because the deck may hold edits made in PowerPoint.}
 \description{
 Writes a PowerPoint deck from a list of slides, such as the population
 health status update. Each slide has its key message as the title, one or
-two figures, and room beside them for number callouts and a short message.
+two figures, boxes beside them for number callouts and a short message, and
+a footer with the section's name and the slide number.
 Every figure is drawn at the size of its space, so nothing is stretched and
 text keeps one size across the deck.
 }
@@ -59,15 +65,24 @@ is not part of this package. Any other \code{.potx} or \code{.pptx} file works t
 The deck takes the template's layouts, colours and fonts. Slides already in
 the template are left out, and the template file itself is never changed.
 }
+\section{Changing the deck in PowerPoint}{
+
+
+Titles, messages, callouts and the footer are ordinary text boxes, so you can
+edit, move and recolour them in PowerPoint. Figures are pictures: change
+those in R and build the deck again. Building again replaces edits made in
+PowerPoint, so finish the figures first.
+}
+
 \section{Text sizes}{
 
 
-On a standard 13.33-inch slide, titles are 28 points and a figure's
+On a standard 13.33-inch slide, titles are 30 points and a figure's
 13-point text is drawn at about 23 points, or smaller when two figures share
 the slide. A larger slide gets larger text to match. A long title gets a
 second line, and the figures are drawn shorter to make room.
 
-Messages use one size across the deck, from 28 points down to 18: the
+Messages use one size across the deck, from 26 points down to 16: the
 largest that the longest message allows. A shorter message makes all of them
 larger.
 
@@ -88,8 +103,9 @@ if (requireNamespace("officer", quietly = TRUE) &&
 
   slides <- list(
     islh_slide(
-      islh_trend_plot(both, y_title = "Rate per 100,000"),
+      islh_trend_plot(both),
       title = "Island Health stays above the provincial rate",
+      subtitle = "Rate per 100,000 people, 2015 to 2024",
       message = "The gap has not closed in ten years.",
       callout = islh_stat_callout(
         534.4,

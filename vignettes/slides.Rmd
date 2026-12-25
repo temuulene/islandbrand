@@ -382,10 +382,11 @@ islh_save_plot(
 
 The slides of the PHS update share one format:
 
-- The title is the key message, in plain words.
+- The title is the key message, in plain words. A line under it says what the
+  figure measures.
 - One figure fills the left of the slide, or two at most sit side by side.
-- A number tile beside the figure points out the main result or difference.
-- One short message says what the title does not.
+- A number callout beside the figure points out the main result or difference.
+- One short message, in a coloured box, says what the title does not.
 - The section's name is small, at the bottom right.
 - Speaker notes hold a short script, then the data sources and cautions.
 
@@ -424,8 +425,9 @@ Then list the slides in order, and build the deck:
 ```{r deck, eval=FALSE}
 slides <- list(
   islh_slide(
-    islh_trend_plot(both, y_title = "Rate per 100,000"),
+    islh_trend_plot(both),
     title = "Island Health stays above the provincial rate",
+    subtitle = "Rate per 100,000 people, 2015 to 2024",
     message = "The gap has not closed in ten years.",
     callout = island_tile,
     section = "Population health overview",
@@ -447,6 +449,7 @@ slides <- list(
   islh_slide(
     islh_trend_plot(lha, layout = "dumbbell"),
     title = "Rates rose in every local health area",
+    subtitle = "Rate per 100,000 people",
     section = "Local health areas"
   )
 )
@@ -465,29 +468,40 @@ What you give a slide decides how it is laid out:
 | You give | The slide shows |
 |---|---|
 | One figure | The figure across the whole slide |
-| One figure with a `callout`, a `message` or both | The figure on the left, with the tile and the message on the right |
+| One figure with a `callout`, a `message` or both | The figure on the left, with the callout and the message in a column on the right |
 | Two figures | The figures side by side, each with its own title above it |
-| Two figures with a `message` | The same, with the message below them |
-| Two figures with a `callout` | The same, with the tile on the right |
+| Two figures with a `message` | The same, with the message across the bottom |
+| Two figures with a `callout` | The same, with the callout on the right |
+
+To make your own deck, copy the two chunks above and change them one slide at a
+time:
+
+| To change | Edit |
+|---|---|
+| The words on a slide | The text in quotes in that `islh_slide()` |
+| The order of the slides | The order of the list |
+| A figure | The function that draws it, as in the sections above |
+| The colour of the message boxes | Add `accent = "blue"` (or `"fern"` or `"cedar"`) to `islh_pptx_deck()` |
+| What sits beside a figure | Add or remove `callout` and `message` |
 
 A few things to know:
 
-- **Numbers** in a tile should come from your data, as they do here, so that
-  the tile always agrees with the figure. For two tiles, give `callout` a
+- **Last changes in PowerPoint.** Titles, messages, callouts and the footer are
+  ordinary text boxes, so anyone can edit, move or recolour them. Figures are
+  pictures: change those in R.
+- **Building again starts over.** The function stops if the file already
+  exists. Add `overwrite = TRUE` to replace it, which loses any changes you made
+  in PowerPoint.
+- **Numbers** in a callout should come from your data, as they do here, so that
+  the callout always agrees with the figure. For two callouts, give `callout` a
   list.
 - **Alternative text** in `alt` is read aloud by screen readers. Say what the
   figure shows. Without it, the figure's title or the slide's title is used.
-  Tiles describe themselves.
 - **Text size** is set for you. A crowded figure gets smaller text so that its
   labels do not overlap, and a message tells you when that text is small
   enough to be hard to read. Two figures also have smaller text than one.
 - **Messages** all use the size that the longest one needs. If they look
   small, shorten the longest.
-- **Titles and messages** are ordinary text, so you can edit them in
-  PowerPoint. Figures and tiles are pictures: change those in R.
-- **Your edits are safe.** The function stops if the file already exists. Add
-  `overwrite = TRUE` to build it again, which replaces any changes you made in
-  PowerPoint.
 
 ## Adding a figure to a deck you already have
 

@@ -55,8 +55,10 @@ build_slide <- function(..., path = withr::local_tempfile(fileext = ".pptx")) {
   slides_of(path)[[1]]
 }
 
-# Whether any two boxes on a slide overlap, or one runs off it.
+# Whether any two boxes on a slide overlap, or one runs off it. The footer is
+# two boxes on purpose: one text on the left and one on the right.
 expect_tidy <- function(slide, width = 10, height = 7.5) {
+  slide <- slide[-nrow(slide), ]
   right <- slide$offx + slide$cx
   bottom <- slide$offy + slide$cy
   expect_true(all(slide$offx >= 0 & slide$offy >= 0))
@@ -86,16 +88,17 @@ test_that("a deck has one slide per figure, with its title moved onto it", {
   expect_length(slides, 2L)
   expect_equal(slides[[1]]$type[1], "title")
   expect_equal(slides[[1]]$ph_label[1], "Title 1")
-  expect_equal(nrow(slides[[1]]), 2L)
+  # Title, figure, and the two halves of the footer.
+  expect_equal(nrow(slides[[1]]), 4L)
   expect_equal(slides[[1]]$text[1], "Rates rose")
   # A line break in a figure's title is a space on the slide.
   expect_equal(slides[[2]]$text[1], "Rates fell")
 
-  # The figure fills the layout's content area, inside the slide.
+  # The figure fills the slide between the title and the footer.
+  expect_tidy(slides[[1]])
   picture <- slides[[1]][2, ]
-  expect_equal(picture$cx, 9, tolerance = 0.01)
-  expect_equal(picture$cy, 4.95, tolerance = 0.01)
-  expect_equal(c(picture$offx, picture$offy), c(0.5, 1.75), tolerance = 0.01)
+  expect_equal(c(picture$offx, picture$cx), c(0.6, 8.8), tolerance = 0.01)
+  expect_gt(picture$cy, 5)
 })
 
 test_that("the title is taken off the figure", {
@@ -144,36 +147,46 @@ test_that("titles, alternative text and notes reach their own slides", {
   expect_length(grep("notesSlides/notesSlide[0-9]+[.]xml$", files), 1L)
 })
 
-test_that("a callout and a message sit beside the figure", {
+test_that("a callout and a message fill a column beside the figure", {
   skip_if_no_deck()
   path <- withr::local_tempfile(fileext = ".pptx")
   slide <- build_slide(
     titled("Rates rose"),
+    subtitle = "Rate per 100,000",
     message = "The gap has not closed.",
     callout = tile(),
     section = "Overview",
     path = path
   )
   expect_tidy(slide)
-  # Title, figure, callout, message, section: the order it is read in.
+  # The order it is read in.
   expect_equal(
-    slide$text,
-    c("Rates rose", "", "", "The gap has not closed.", "Overview")
+    slide$text[c(1, 2, 3, 5)],
+    c(
+      "Rates rose",
+      "Rate per 100,000",
+      "",
+      "The gap has not closed."
+    )
   )
-  figure <- slide[2, ]
-  callout <- slide[3, ]
-  message <- slide[4, ]
+  figure <- slide[3, ]
+  callout <- slide[4, ]
+  message <- slide[5, ]
+  # The callout is text, so it can be edited and read aloud.
+  for (part in c("Island Health", "534.4", "per 100,000", "19% higher")) {
+    expect_match(callout$text, part, fixed = TRUE)
+  }
   expect_gt(callout$offx, figure$offx + figure$cx)
+  # Both sides start and end on the same lines.
   expect_equal(callout$offy, figure$offy, tolerance = 0.01)
-  # The tile keeps its preset's shape.
-  expect_equal(callout$cy / callout$cx, 2.5 / 4, tolerance = 0.01)
-  expect_equal(message$offx, callout$offx, tolerance = 0.01)
-  expect_gt(message$offy, callout$offy + callout$cy)
-  expect_match(
-    slide_xml(path, 1),
-    "Island Health: 534.4 per 100,000. 19% higher than BC (448.4).",
-    fixed = TRUE
+  expect_equal(
+    message$offy + message$cy,
+    figure$offy + figure$cy,
+    tolerance = 0.01
   )
+  xml <- slide_xml(path, 1)
+  expect_match(xml, "Overview", fixed = TRUE)
+  expect_match(xml, 'type="slidenum"', fixed = TRUE)
 })
 
 test_that("a message alone, and two callouts, also fit beside a figure", {
@@ -181,12 +194,7 @@ test_that("a message alone, and two callouts, also fit beside a figure", {
   alone <- build_slide(titled("Rates rose"), message = "The gap is open.")
   expect_tidy(alone)
   expect_gt(alone$offx[3], alone$offx[2] + alone$cx[2])
-  # Halfway down the figure.
-  expect_equal(
-    alone$offy[3] + alone$cy[3] / 2,
-    alone$offy[2] + alone$cy[2] / 2,
-    tolerance = 0.01
-  )
+  expect_equal(alone$cy[3], alone$cy[2], tolerance = 0.01)
 
   two <- build_slide(
     titled("Rates rose"),
@@ -194,8 +202,42 @@ test_that("a message alone, and two callouts, also fit beside a figure", {
     callout = list(tile("North Island"), tile("Central Island")),
     section = "Overview"
   )
-  expect_equal(nrow(two), 6L)
+  expect_equal(nrow(two), 7L)
   expect_tidy(two)
+})
+
+test_that("a callout's text shrinks to fit its card", {
+  callout <- attr(tile(), "islh_callout")
+  size <- function(card) {
+    number <- .islh_deck_card(callout, card, 1)[[2]]
+    as.numeric(sub('.*sz="([0-9]+)".*', "\\1", number[[2]])) / 100
+  }
+  expect_gt(size(list(width = 3.5, height = 4)), 48)
+  expect_lt(size(list(width = 3.5, height = 1.4)), 48)
+  expect_lt(size(list(width = 1.8, height = 4)), 48)
+  # The arrow and comparison are left out when there are none.
+  plain <- attr(islh_stat_callout(12), "islh_callout")
+  expect_length(.islh_deck_card(plain, list(width = 3, height = 2), 1), 1L)
+})
+
+test_that("the message box takes the chosen colour", {
+  skip_if_no_deck()
+  path <- withr::local_tempfile(fileext = ".pptx")
+  slide <- islh_slide(titled("Rates rose"), message = "The gap is open.")
+  build <- function(...) {
+    islh_pptx_deck(
+      path,
+      slide,
+      template = blank_template(),
+      overwrite = TRUE,
+      ...
+    )
+    slide_xml(path, 1)
+  }
+  colour <- function(family) sub("#", "", islh_hex(family, 30))
+  expect_match(build(), colour("thistle"), fixed = TRUE)
+  expect_match(build(accent = "fern"), colour("fern"), fixed = TRUE)
+  expect_error(build(accent = "pink"), "should be one of")
 })
 
 test_that("two figures sit side by side under their own titles", {
@@ -208,10 +250,10 @@ test_that("two figures sit side by side under their own titles", {
   )
   expect_tidy(slide)
   expect_equal(
-    slide$text,
+    slide$text[1:6],
     c("Both rose", "Left", "", long, "", "What this means.")
   )
-  figures <- slide[slide$text == "", ]
+  figures <- slide[c(3, 5), ]
   expect_equal(figures$offy[1], figures$offy[2])
   expect_equal(figures$cx[1], figures$cx[2])
   # The message runs below both.
@@ -226,7 +268,7 @@ test_that("two figures sit side by side under their own titles", {
     "has little room"
   )
   expect_tidy(beside)
-  expect_equal(nrow(beside), 4L)
+  expect_equal(nrow(beside), 6L)
   expect_gt(beside$offx[4], beside$offx[3] + beside$cx[3])
 })
 
@@ -245,17 +287,18 @@ test_that("messages share the size that the longest one needs", {
           slide_xml(path, i),
           gregexpr('sz="[0-9]+"', slide_xml(path, i))
         )[[1]]
-        as.numeric(gsub("[^0-9]", "", utils::tail(found, 1))) / 100
+        # The two last are in the footer.
+        as.numeric(gsub("[^0-9]", "", rev(found)[3])) / 100
       },
       numeric(1)
     )
   }
-  expect_equal(sizes("Short."), 28)
+  expect_equal(sizes("Short."), 26)
   long <- paste(rep("The gap is still open.", 7), collapse = " ")
   shared <- sizes("Short.", long)
   expect_equal(shared[1], shared[2])
-  expect_lt(shared[1], 28)
-  expect_gte(shared[1], 18)
+  expect_lt(shared[1], 26)
+  expect_gte(shared[1], 16)
   expect_warning(sizes(strrep(paste0(long, " "), 4)), "too long for its space")
 })
 
@@ -328,9 +371,9 @@ test_that("a saved PNG is placed at its own size, centred", {
   )
   picture <- slides_of(path)[[2]][2, ]
   expect_equal(c(picture$cx, picture$cy), c(3.15, 3.5), tolerance = 0.01)
-  expect_equal(picture$offx, 0.5 + (9 - 3.15) / 2, tolerance = 0.01)
+  expect_equal(picture$offx + picture$cx / 2, 5, tolerance = 0.01)
 
-  islh_save_plot(figure, ggplot2::ggplot(), width = 9, height = 6, dpi = 30)
+  islh_save_plot(figure, ggplot2::ggplot(), width = 9.2, height = 5, dpi = 30)
   expect_warning(
     islh_pptx_deck(
       path,
@@ -338,7 +381,7 @@ test_that("a saved PNG is placed at its own size, centred", {
       template = blank_template(),
       overwrite = TRUE
     ),
-    "\"Too tall\" was saved at 9.00 by 6.00 inches"
+    "\"Too tall\" was saved at 9.20 by 5.00 inches"
   )
 })
 
@@ -355,13 +398,7 @@ test_that("a layout can be chosen", {
     )
     slides_of(path)[[1]][2, ]
   }
-  # A layout with only a title leaves the rest of the slide to the figure.
-  picture <- build(layout = "Title Only")
-  expect_gt(picture$cy, 4.5)
-  expect_lt(picture$offy + picture$cy, 7.5)
-
-  # Side by side placeholders are one space.
-  expect_equal(build(layout = "Two Content")$cx, 9, tolerance = 0.02)
+  expect_equal(build(layout = "Title Only")$cx, 8.8, tolerance = 0.01)
   expect_error(build(layout = "Nope"), "no layout called")
   expect_error(build(layout = "Blank"), "has no title")
 })
@@ -395,7 +432,7 @@ test_that("a long title gets a second line and the figure makes room", {
     suppressWarnings(build(paste(rep(long, 4), collapse = " "))),
     "no room"
   )
-  expect_match(slide_xml(path, 1), 'sz="2800"', fixed = TRUE)
+  expect_match(slide_xml(path, 1), 'sz="3000"', fixed = TRUE)
 })
 
 test_that("capitals and letter spacing count towards a title's width", {
