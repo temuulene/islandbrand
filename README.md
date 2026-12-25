@@ -68,7 +68,7 @@ To install a version your team has approved, add its tag from the
 
 ```r
 remotes::install_github(
-  "temuulene/islandbrand@v0.2.0",
+  "temuulene/islandbrand@v0.3.0",
   type = "binary", upgrade = "always", build = FALSE
 )
 ```
