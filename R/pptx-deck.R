@@ -1378,7 +1378,16 @@ islh_pptx_deck <- function(
     kind = '<p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr>',
     placeholder = box$ph,
     body = paste0(
-      "<a:bodyPr><a:noAutofit/></a:bodyPr><a:lstStyle/><a:p>",
+      # Without the layout's own settings, PowerPoint would indent the title.
+      if (isTRUE(box$styled)) {
+        paste0(
+          '<a:bodyPr lIns="0" tIns="0" rIns="0" bIns="0" anchor="t">',
+          '<a:noAutofit/></a:bodyPr><a:lstStyle/><a:p><a:pPr algn="l">',
+          '<a:lnSpc><a:spcPct val="100000"/></a:lnSpc></a:pPr>'
+        )
+      } else {
+        "<a:bodyPr><a:noAutofit/></a:bodyPr><a:lstStyle/><a:p>"
+      },
       if (isTRUE(box$styled)) {
         .islh_deck_run(
           text,
