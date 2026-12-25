@@ -11,6 +11,9 @@
   `.zip` file are gone.
 * The licence note that reports carry with BC Sans links to the licence text
   again. The old address no longer exists.
+* The maps guide's example for clipping boundaries to the coastline now
+  downloads real map files, so you can run it as it is. The old code stopped
+  with an error, repeated areas or left the water in with some land files.
 
 # islandbrand 0.2.0
 
