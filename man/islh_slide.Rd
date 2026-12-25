@@ -77,7 +77,8 @@ islh_slide(
     reference = 448.4,
     direction = "higher",
     label = "Island Health, 2024",
-    reference_label = "BC"
+    reference_label = "BC",
+    highlight = "difference"
   ),
   section = "Population health overview"
 )

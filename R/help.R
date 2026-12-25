@@ -73,6 +73,7 @@ islh_help <- function() {
     "  islh_pptx_place(deck, \"f.png\", frame = \"Content Placeholder 2\")",
     '  islh_slide(plot, title = "Key message", callout = tile)   then',
     '  islh_pptx_deck("deck.pptx", slides, template)   builds the whole deck',
+    "                                islh_deck_style() changes its look",
     "",
     "STARTING A REPORT",
     "  islh_create_report(\"my-report\", format = \"docx\")",

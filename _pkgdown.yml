@@ -103,6 +103,7 @@ reference:
       - islh_pptx_place
       - islh_slide
       - islh_pptx_deck
+      - islh_deck_style
       - islh_example_trends
 
   - title: Maps

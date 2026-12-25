@@ -34,6 +34,10 @@
 #'   percentages. From a data frame, its `per` column.
 #' @param unit Optional unit under the number, such as `"per 100,000"`. For a
 #'   rate from a data frame it defaults to the rate's scale.
+#' @param highlight What to show in large type: `"value"`, or `"difference"`
+#'   for the comparison, such as "19%" over "higher than BC". The difference suits a tile
+#'   beside a figure that already shows the values. It needs `reference` and
+#'   `direction`.
 #' @param higher_is `"neutral"`, `"better"` or `"worse"`. Sets the arrow's
 #'   colour.
 #' @param base_size Base font size in points.
@@ -78,11 +82,13 @@ islh_stat_callout <- function(
   format = NULL,
   per = NULL,
   unit = NULL,
+  highlight = c("value", "difference"),
   higher_is = c("neutral", "better", "worse"),
   base_size = 13,
   width = NULL
 ) {
   higher_is <- match.arg(higher_is)
+  highlight <- match.arg(highlight)
   base_size <- .islh_check_size(base_size)
   if (!is.null(width)) {
     width <- .islh_check_dimension(width, "width")
@@ -189,11 +195,25 @@ islh_stat_callout <- function(
     write <- islh_label_rate
   }
 
+  if (highlight == "difference" && (is.null(reference) || is.null(direction))) {
+    .islh_abort(c(
+      "{.code highlight = \"difference\"} needs {.arg reference} and
+       {.arg direction}.",
+      i = "Give the value to compare with, and whether this one is
+           {.val higher}, {.val similar} or {.val lower}."
+    ))
+  }
+
+  number <- write(value)
   note <- NULL
   n_note_lines <- 0L
   if (!is.null(reference)) {
     who <- if (is.null(reference_label)) "the comparison" else reference_label
     ref_text <- write(reference)
+    # What a tile that leads with the difference shows in large type, and the
+    # words that finish the sentence under it.
+    big <- NULL
+    than <- paste("than", who)
     note <- if (is.null(direction)) {
       if (is.null(reference_label)) {
         paste("Compared with", ref_text)
@@ -201,6 +221,8 @@ islh_stat_callout <- function(
         paste(reference_label, ref_text)
       }
     } else if (direction == "similar") {
+      big <- "Similar"
+      than <- paste("to", who)
       paste0("Similar to ", who, " (", ref_text, ")")
     } else if (format == "percent") {
       points <- abs(value - reference) * 100 / per
@@ -209,6 +231,8 @@ islh_stat_callout <- function(
       } else {
         sub("%$", "", islh_label_pct(points, scale = 1))
       }
+      big <- paste(magnitude, "points")
+      than <- paste(direction, "than", who)
       paste0(
         magnitude,
         " points ",
@@ -223,10 +247,14 @@ islh_stat_callout <- function(
       ratio <- value / reference
       pct_diff <- abs(ratio - 1) * 100
       change <- if (direction == "higher" && ratio >= 2) {
+        big <- paste(islh_label_rate(ratio), "times")
+        than <- paste("the value for", who)
         paste0(islh_label_rate(ratio), " times")
       } else if (pct_diff > 0 && .islh_round_half_up(pct_diff, 1) == 0) {
         paste("Less than 0.1%", direction, "than")
       } else {
+        big <- islh_label_pct(abs(ratio - 1))
+        than <- paste(direction, "than", who)
         paste(islh_label_pct(abs(ratio - 1)), direction, "than")
       }
       paste0(change, " ", who, " (", ref_text, ")")
@@ -240,6 +268,15 @@ islh_stat_callout <- function(
         ref_text,
         ")"
       )
+    }
+    if (highlight == "difference") {
+      number <- big %||%
+        paste0(toupper(substr(direction, 1, 1)), substring(direction, 2))
+      note <- paste(
+        c(write(value), "vs", ref_text, unit),
+        collapse = " "
+      )
+      unit <- than
     }
     # A tile saved at "phs_callout" is about 170 points wide for text. When the
     # caller supplies a larger tile width in inches, wrap to that width instead
@@ -271,15 +308,20 @@ islh_stat_callout <- function(
   # Windows plot panes find the brand font only once it is registered, as
   # theme_islh() does.
   .islh_register_screen_font(.islh_font())
+  # Words in large type are wider than a number, so they shrink to fit.
+  number_pt <- base_size * 2.4
+  number_room <- (width %||% 4) * 72 / 1.65 * (0.92 - number_x)
+  number_pt <- number_pt *
+    min(1, number_room / .islh_text_width_pt(number, number_pt))
   plot <- ggplot2::ggplot() +
     ggplot2::annotate(
       "text",
       x = number_x,
       y = slots$num_y,
-      label = write(value),
+      label = number,
       hjust = 0,
       vjust = 0.5,
-      size = base_size * 2.4 / ggplot2::.pt,
+      size = number_pt / ggplot2::.pt,
       fontface = "bold",
       colour = ink,
       family = .islh_font()
@@ -356,7 +398,7 @@ islh_stat_callout <- function(
       ),
       plot.margin = ggplot2::margin(8, 10, 8, 10)
     ) +
-    ggplot2::labs(alt = .islh_callout_alt(label, write(value), unit, note))
+    ggplot2::labs(alt = .islh_callout_alt(label, number, unit, note))
   # A slide deck writes the tile as text that can be edited in PowerPoint, so
   # it needs the words behind the picture.
   attr(plot, "islh_callout") <- list(
@@ -365,7 +407,7 @@ islh_stat_callout <- function(
       switch(direction, higher = "\u25b2", lower = "\u25bc", "=")
     },
     arrow_colour = arrow_colour,
-    number = write(value),
+    number = number,
     unit = unit,
     note = if (!is.null(note)) gsub("\n", " ", note, fixed = TRUE)
   )

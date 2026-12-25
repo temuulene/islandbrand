@@ -10,7 +10,7 @@ islh_pptx_deck(
   template,
   deck_title = NULL,
   deck_subtitle = NULL,
-  accent = c("thistle", "blue", "fern", "cedar"),
+  style = islh_deck_style(),
   layout = NULL,
   text_scale = NULL,
   overwrite = FALSE
@@ -30,8 +30,7 @@ such as \code{"templates/island-health.potx"}.}
 start. With no \code{deck_title}, the deck starts at the first figure. The
 title also shows at the bottom left of every slide.}
 
-\item{accent}{Colour of the message boxes: \code{"thistle"} (purple), \code{"blue"},
-\code{"fern"} (green) or \code{"cedar"} (brown).}
+\item{style}{Colours, sizes and spacing, from \code{\link[=islh_deck_style]{islh_deck_style()}}.}
 
 \item{layout}{Name of the template layout to use for the figure slides.
 By default, the first of "Text + Chart" (the Island Health template),
@@ -72,14 +71,17 @@ Titles, messages, callouts and the footer are ordinary text boxes, so you can
 edit, move and recolour them in PowerPoint. Figures are pictures: change
 those in R and build the deck again. Building again replaces edits made in
 PowerPoint, so finish the figures first.
+
+To change colours, sizes or widths on every slide at once, use
+\code{\link[=islh_deck_style]{islh_deck_style()}}.
 }
 
 \section{Text sizes}{
 
 
-On a standard 13.33-inch slide, titles are 30 points and a figure's
-13-point text is drawn at about 23 points, or smaller when two figures share
-the slide. A larger slide gets larger text to match. A long title gets a
+On a standard 13.33-inch slide, titles are 30 points. A figure's 13-point
+text is drawn at about 23 points when the figure has the whole slide, 20
+beside a column and 16 beside another figure. A larger slide gets larger text to match. A long title gets a
 second line, and the figures are drawn shorter to make room.
 
 Messages use one size across the deck, from 26 points down to 16: the
@@ -113,7 +115,8 @@ if (requireNamespace("officer", quietly = TRUE) &&
         direction = "higher",
         label = "Island Health, 2024",
         reference_label = "BC",
-        unit = "per 100,000"
+        unit = "per 100,000",
+        highlight = "difference"
       ),
       section = "Population health overview",
       notes = c("Rates dipped in 2020 and 2021.", "Source: simulated data."),

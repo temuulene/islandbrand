@@ -208,8 +208,9 @@ test_that("a message alone, and two callouts, also fit beside a figure", {
 
 test_that("a callout's text shrinks to fit its card", {
   callout <- attr(tile(), "islh_callout")
+  spec <- list(grow = 1, style = islh_deck_style())
   size <- function(card) {
-    number <- .islh_deck_card(callout, card, 1)[[2]]
+    number <- .islh_deck_card(callout, card, spec)[[2]]
     as.numeric(sub('.*sz="([0-9]+)".*', "\\1", number[[2]])) / 100
   }
   expect_gt(size(list(width = 3.5, height = 4)), 48)
@@ -217,10 +218,10 @@ test_that("a callout's text shrinks to fit its card", {
   expect_lt(size(list(width = 1.8, height = 4)), 48)
   # The arrow and comparison are left out when there are none.
   plain <- attr(islh_stat_callout(12), "islh_callout")
-  expect_length(.islh_deck_card(plain, list(width = 3, height = 2), 1), 1L)
+  expect_length(.islh_deck_card(plain, list(width = 3, height = 2), spec), 1L)
 })
 
-test_that("the message box takes the chosen colour", {
+test_that("a style changes the whole deck", {
   skip_if_no_deck()
   path <- withr::local_tempfile(fileext = ".pptx")
   slide <- islh_slide(titled("Rates rose"), message = "The gap is open.")
@@ -229,15 +230,49 @@ test_that("the message box takes the chosen colour", {
       path,
       slide,
       template = blank_template(),
-      overwrite = TRUE,
-      ...
+      style = islh_deck_style(...),
+      overwrite = TRUE
     )
-    slide_xml(path, 1)
+    slides_of(path)[[1]]
   }
-  colour <- function(family) sub("#", "", islh_hex(family, 30))
-  expect_match(build(), colour("thistle"), fixed = TRUE)
-  expect_match(build(accent = "fern"), colour("fern"), fixed = TRUE)
-  expect_error(build(accent = "pink"), "should be one of")
+  usual <- build()
+  expect_match(
+    slide_xml(path, 1),
+    sub("#", "", islh_hex("thistle", 30)),
+    fixed = TRUE
+  )
+  changed <- build(
+    message_colour = "yellow",
+    title_size = 40,
+    column_width = 0.4,
+    margin = 1,
+    footer = FALSE
+  )
+  xml <- slide_xml(path, 1)
+  expect_match(xml, "FFFF00", fixed = TRUE)
+  # Dark text on a light colour.
+  expect_match(xml, sub("#", "", islh_hex("blue", 20)), fixed = TRUE)
+  expect_match(xml, 'sz="4000"', fixed = TRUE)
+  expect_equal(changed$cx[3], 0.4 * 8, tolerance = 0.01)
+  expect_equal(nrow(changed), nrow(usual) - 2L)
+})
+
+test_that("islh_deck_style() checks its values", {
+  expect_s3_class(islh_deck_style(), "islh_deck_style")
+  expect_error(islh_deck_style(title_size = 200), "from 16 to 60")
+  expect_error(islh_deck_style(message_colour = "pinkish"), "one colour")
+  expect_error(islh_deck_style(footer = NA), "footer")
+  expect_message(print(islh_deck_style()), "title_size: 30")
+  skip_if_no_deck()
+  expect_error(
+    islh_pptx_deck(
+      tempfile(fileext = ".pptx"),
+      titled("A"),
+      template = blank_template(),
+      style = "blue"
+    ),
+    "islh_deck_style"
+  )
 })
 
 test_that("two figures sit side by side under their own titles", {

@@ -63,7 +63,8 @@
 #'     reference = 448.4,
 #'     direction = "higher",
 #'     label = "Island Health, 2024",
-#'     reference_label = "BC"
+#'     reference_label = "BC",
+#'     highlight = "difference"
 #'   ),
 #'   section = "Population health overview"
 #' )
@@ -153,6 +154,112 @@ print.islh_slide <- function(x, ...) {
   invisible(x)
 }
 
+#' Change the look of a deck
+#'
+#' Every colour, size and width that [islh_pptx_deck()] uses is an argument
+#' here, so you can change the look of a whole deck in one place. Leave out
+#' anything you want to keep as it is.
+#'
+#' Sizes are for a standard 13.33-inch slide. On a larger slide, such as the
+#' 20-inch canvas of the PHS update, everything grows to match.
+#'
+#' @param title_size,subtitle_size Text sizes in points.
+#' @param message_size Largest text size for messages, in points. Longer
+#'   messages use less, down to 16.
+#' @param message_colour,callout_colour,footer_colour Box colours. Pick one with
+#'   [islh_hex()], or give any colour name or code that R knows. The text on it
+#'   turns white or dark, whichever is easier to read.
+#' @param column_width Width of the column beside a figure, as a share of the
+#'   slide: 0.29 is a little under a third. Beside two figures it is a sixth
+#'   narrower.
+#' @param margin Space at the left and right edges, in inches.
+#' @param footer Show the strip at the bottom with the deck's title, the
+#'   section and the slide number? Use `FALSE` to leave it out.
+#'
+#' @return A style to give to `style` in [islh_pptx_deck()].
+#'
+#' @seealso [islh_pptx_deck()], which builds the deck.
+#'
+#' @examples
+#' # Green message boxes, larger titles and a wider column.
+#' islh_deck_style(
+#'   message_colour = islh_hex("fern", 30),
+#'   title_size = 34,
+#'   column_width = 0.33
+#' )
+#'
+#' @export
+islh_deck_style <- function(
+  title_size = 30,
+  subtitle_size = 18,
+  message_size = 26,
+  message_colour = islh_hex("thistle", 30),
+  callout_colour = islh_hex("blue", 96),
+  footer_colour = islh_hex("blue", 20),
+  column_width = 0.29,
+  margin = 0.6,
+  footer = TRUE
+) {
+  between <- function(x, arg, low, high) {
+    if (!is.numeric(x) || length(x) != 1L || is.na(x) || x < low || x > high) {
+      .islh_abort(
+        "{.arg {arg}} must be one number from {low} to {high}.",
+        call = rlang::caller_env(2)
+      )
+    }
+    x
+  }
+  colour <- function(x, arg) {
+    ok <- is.character(x) &&
+      length(x) == 1L &&
+      !is.na(x) &&
+      !inherits(try(grDevices::col2rgb(x), silent = TRUE), "try-error")
+    if (!ok) {
+      .islh_abort(
+        c(
+          "{.arg {arg}} must be one colour.",
+          i = "Pick one with {.fn islh_hex}, such as
+               {.code islh_hex(\"blue\", 30)}."
+        ),
+        call = rlang::caller_env(2)
+      )
+    }
+    rgb <- grDevices::col2rgb(x) / 255
+    grDevices::rgb(rgb[1], rgb[2], rgb[3])
+  }
+  structure(
+    list(
+      title_size = between(title_size, "title_size", 16, 60),
+      subtitle_size = between(subtitle_size, "subtitle_size", 10, 40),
+      message_size = between(message_size, "message_size", 16, 48),
+      message_colour = colour(message_colour, "message_colour"),
+      callout_colour = colour(callout_colour, "callout_colour"),
+      footer_colour = colour(footer_colour, "footer_colour"),
+      column_width = between(column_width, "column_width", 0.2, 0.5),
+      margin = between(margin, "margin", 0.2, 2),
+      footer = .islh_check_flag(footer, "footer")
+    ),
+    class = "islh_deck_style"
+  )
+}
+
+#' @export
+print.islh_deck_style <- function(x, ...) {
+  cli::cli_text("Deck style")
+  cli::cli_bullets(stats::setNames(
+    paste0(names(x), ": ", vapply(x, format, character(1))),
+    rep("*", length(x))
+  ))
+  invisible(x)
+}
+
+# White or dark text, whichever is easier to read on a colour.
+.islh_deck_text_on <- function(fill) {
+  dark <- islh_hex("blue", 20)
+  white <- .islh_contrast_ratio("#FFFFFF", fill)
+  if (white >= .islh_contrast_ratio(dark, fill)) "#FFFFFF" else dark
+}
+
 #' Build a slide deck from figures
 #'
 #' Writes a PowerPoint deck from a list of slides, such as the population
@@ -177,11 +284,14 @@ print.islh_slide <- function(x, ...) {
 #' those in R and build the deck again. Building again replaces edits made in
 #' PowerPoint, so finish the figures first.
 #'
+#' To change colours, sizes or widths on every slide at once, use
+#' [islh_deck_style()].
+#'
 #' @section Text sizes:
 #'
-#' On a standard 13.33-inch slide, titles are 30 points and a figure's
-#' 13-point text is drawn at about 23 points, or smaller when two figures share
-#' the slide. A larger slide gets larger text to match. A long title gets a
+#' On a standard 13.33-inch slide, titles are 30 points. A figure's 13-point
+#' text is drawn at about 23 points when the figure has the whole slide, 20
+#' beside a column and 16 beside another figure. A larger slide gets larger text to match. A long title gets a
 #' second line, and the figures are drawn shorter to make room.
 #'
 #' Messages use one size across the deck, from 26 points down to 16: the
@@ -201,8 +311,7 @@ print.islh_slide <- function(x, ...) {
 #' @param deck_title,deck_subtitle Optional text for a title slide at the
 #'   start. With no `deck_title`, the deck starts at the first figure. The
 #'   title also shows at the bottom left of every slide.
-#' @param accent Colour of the message boxes: `"thistle"` (purple), `"blue"`,
-#'   `"fern"` (green) or `"cedar"` (brown).
+#' @param style Colours, sizes and spacing, from [islh_deck_style()].
 #' @param layout Name of the template layout to use for the figure slides.
 #'   By default, the first of "Text + Chart" (the Island Health template),
 #'   "Title and Content" and "Title Only" that the template has.
@@ -240,7 +349,8 @@ print.islh_slide <- function(x, ...) {
 #'         direction = "higher",
 #'         label = "Island Health, 2024",
 #'         reference_label = "BC",
-#'         unit = "per 100,000"
+#'         unit = "per 100,000",
+#'         highlight = "difference"
 #'       ),
 #'       section = "Population health overview",
 #'       notes = c("Rates dipped in 2020 and 2021.", "Source: simulated data."),
@@ -270,7 +380,7 @@ islh_pptx_deck <- function(
   template,
   deck_title = NULL,
   deck_subtitle = NULL,
-  accent = c("thistle", "blue", "fern", "cedar"),
+  style = islh_deck_style(),
   layout = NULL,
   text_scale = NULL,
   overwrite = FALSE
@@ -281,7 +391,12 @@ islh_pptx_deck <- function(
 
   # Everything is checked before the first figure is drawn: a deck can take a
   # while, and a mistake on the last slide should not cost that time.
-  accent <- match.arg(accent)
+  if (!inherits(style, "islh_deck_style")) {
+    .islh_abort(c(
+      "{.arg style} must come from {.fn islh_deck_style}.",
+      i = "For example, {.code style = islh_deck_style(title_size = 32)}."
+    ))
+  }
   overwrite <- .islh_check_flag(overwrite, "overwrite")
   .islh_check_deck_files(filename, template, overwrite)
   if (!is.null(text_scale)) {
@@ -300,6 +415,7 @@ islh_pptx_deck <- function(
     deck <- officer::remove_slide(deck, 1L)
   }
   spec <- .islh_deck_layout(deck, layout)
+  spec$style <- style
   plans <- .islh_deck_plans(slides, spec)
 
   # The template's own title and author would otherwise show in the deck's
@@ -331,7 +447,6 @@ islh_pptx_deck <- function(
       plans[[i]],
       spec,
       text_scale = text_scale,
-      accent = accent,
       deck_title = deck_title,
       images = file.path(drawn, paste0("slide-", i))
     )
@@ -578,9 +693,10 @@ islh_pptx_deck <- function(
 # one size.
 .islh_deck_scale <- function(plots, boxes, grow, title) {
   usual <- .islh_save_presets$phs_wide[["text_scale"]] * grow
-  # Two figures side by side are narrow, so their text shrinks with them.
+  # A figure beside something else is narrower, so its text shrinks too, but
+  # by less: half the width still gets seven tenths of the text size.
   widths <- vapply(boxes, function(box) box$width, numeric(1))
-  usual <- min(usual, usual * widths / (6.5 * grow))
+  usual <- min(usual, usual * sqrt(widths / (11 * grow)))
   fits <- vapply(
     seq_along(plots),
     function(i) {
@@ -771,14 +887,15 @@ islh_pptx_deck <- function(
   call = rlang::caller_env()
 ) {
   grow <- spec$grow
-  margin <- 0.6 * grow
+  style <- spec$style
+  margin <- style$margin * grow
   gap <- 0.3 * grow
   width <- spec$width - 2 * margin
   name <- slide$title
 
   # The title starts higher than in most templates, which leaves the figure
   # more of the slide.
-  title_size <- 30 * grow
+  title_size <- style$title_size * grow
   title <- spec$title
   title$left <- margin
   title$width <- width
@@ -797,13 +914,16 @@ islh_pptx_deck <- function(
   subtitle <- NULL
   if (!is.null(slide$subtitle)) {
     subtitle <- list(left = margin, top = top, width = width)
-    subtitle$size <- 18 * grow
+    subtitle$size <- style$subtitle_size * grow
     lines <- .islh_deck_lines(slide$subtitle, subtitle$size, subtitle, 0)
     subtitle$height <- lines * .islh_line_height(subtitle$size)
     top <- top + subtitle$height
   }
 
   footer <- list(left = 0, width = spec$width, height = 0.42 * grow)
+  if (!style$footer) {
+    footer$height <- 0.2 * grow
+  }
   footer$top <- spec$height - footer$height
 
   area <- list(left = margin, top = top + 0.6 * gap, width = width)
@@ -828,7 +948,9 @@ islh_pptx_deck <- function(
     # A column on the right, narrower beside two figures. Its boxes share the
     # figure's height, so both sides of the slide end on the same line.
     column <- area
-    column$width <- (if (n == 1L) 0.29 else 0.24) * area$width
+    column$width <- style$column_width *
+      (if (n == 1L) 1 else 5 / 6) *
+      area$width
     column$left <- area$left + area$width - column$width
     area$width <- area$width - column$width - gap
 
@@ -838,7 +960,7 @@ islh_pptx_deck <- function(
     if (has_message) {
       message <- column
       message$height <- each
-      message <- .islh_deck_fit(slide$message, message, message_size, grow)
+      message <- .islh_deck_fit(slide$message, message, message_size, spec)
       if (n_callouts > 0L) {
         # A longer message takes room from the callouts, down to 1.4 inches.
         most <- column$height - n_callouts * (1.4 * grow + space)
@@ -859,7 +981,7 @@ islh_pptx_deck <- function(
     # lines at most.
     message <- area
     message$height <- 2 * .islh_line_height(22 * grow) + 0.3 * grow
-    message <- .islh_deck_fit(slide$message, message, message_size, grow)
+    message <- .islh_deck_fit(slide$message, message, message_size, spec)
     message$height <- min(message$height, message$needs)
     message$top <- area$top + area$height - message$height
     area$height <- area$height - message$height - gap / 2
@@ -916,9 +1038,10 @@ islh_pptx_deck <- function(
   )
 }
 
-# The largest size from 26 points down to 16 at which a message fits its box,
+# The largest size from the style's down to 16 points at which a message fits its box,
 # and the height it needs at that size.
-.islh_deck_fit <- function(text, box, size, grow) {
+.islh_deck_fit <- function(text, box, size, spec) {
+  grow <- spec$grow
   inset <- 0.2 * grow
   height <- function(size) {
     .islh_deck_lines(text, size, box, 2 * inset) *
@@ -926,7 +1049,7 @@ islh_pptx_deck <- function(
       1.5 * inset
   }
   if (is.null(size)) {
-    sizes <- seq(26, 16, by = -1) * grow
+    sizes <- seq(spec$style$message_size, 16, by = -1) * grow
     fits <- vapply(sizes, height, numeric(1)) <= box$height + 0.01
     size <- if (any(fits)) sizes[fits][1] else 16 * grow
   }
@@ -936,9 +1059,11 @@ islh_pptx_deck <- function(
 }
 
 # The lines of a callout, sized to fill its card without spilling out of it.
-.islh_deck_card <- function(callout, card, grow) {
-  size <- c(label = 16, number = 48, unit = 14, note = 15) * grow
-  number <- paste(c(callout$arrow, callout$number), collapse = " ")
+.islh_deck_card <- function(callout, card, spec) {
+  grow <- spec$grow
+  size <- c(label = 16, number = 54, unit = 16, note = 14) * grow
+  # The arrow is smaller than the number, so it counts for less of the width.
+  number <- paste0(if (!is.null(callout$arrow)) "0 ", callout$number)
   text <- list(
     label = callout$label,
     number = number,
@@ -946,24 +1071,32 @@ islh_pptx_deck <- function(
     note = callout$note
   )
   text <- text[!vapply(text, is.null, logical(1))]
+  # Large type first shrinks to fit one line, and then everything shrinks to
+  # fit the height.
+  inset <- 0.4 * grow
+  room <- (card$width - inset) * 72
+  size[["number"]] <- size[["number"]] *
+    min(1, room / .islh_text_width_pt(number, size[["number"]]))
   fits <- function(scale) {
     lines <- vapply(
       names(text),
       function(part) {
-        .islh_deck_lines(text[[part]], size[[part]] * scale, card, 0.4 * grow)
+        if (part == "number") {
+          return(1L)
+        }
+        .islh_deck_lines(text[[part]], size[[part]] * scale, card, inset)
       },
       integer(1)
     )
     height <- sum(lines * .islh_line_height(size[names(text)] * scale))
-    # A number broken over two lines cannot be read as one.
-    lines[["number"]] == 1L && height + 0.2 * grow <= card$height
+    height + inset / 2 <= card$height
   }
-  scales <- seq(1.3, 0.6, by = -0.05)
+  scales <- seq(1, 0.6, by = -0.05)
   scale <- c(scales[vapply(scales, fits, logical(1))], 0.6)[1]
   size <- size * scale
 
-  ink <- islh_hex("blue", 20)
-  grey <- islh_hex("grey", 25)
+  ink <- .islh_deck_text_on(spec$style$callout_colour)
+  grey <- if (ink == "#FFFFFF") ink else islh_hex("grey", 25)
   run <- .islh_deck_run
   lines <- list(
     label = list(run(callout$label, size[["label"]], grey, bold = TRUE)),
@@ -972,7 +1105,7 @@ islh_pptx_deck <- function(
         list(run(
           paste0(callout$arrow, " "),
           size[["number"]] * 0.6,
-          callout$arrow_colour
+          if (ink == "#FFFFFF") ink else callout$arrow_colour
         ))
       },
       list(run(callout$number, size[["number"]], ink, bold = TRUE))
@@ -990,7 +1123,6 @@ islh_pptx_deck <- function(
   plan,
   spec,
   text_scale,
-  accent,
   deck_title,
   images,
   call = rlang::caller_env()
@@ -1070,10 +1202,10 @@ islh_pptx_deck <- function(
     callout <- attr(slide$callouts[[i]], "islh_callout", exact = TRUE)
     x <- .islh_deck_put_box(
       x,
-      .islh_deck_card(callout, card, grow),
+      .islh_deck_card(callout, card, spec),
       card,
       label = paste("Callout", i),
-      fill = islh_hex("blue", 96),
+      fill = spec$style$callout_colour,
       inset = 0.2 * grow
     )
   }
@@ -1081,47 +1213,21 @@ islh_pptx_deck <- function(
   if (!is.null(slide$message)) {
     x <- .islh_deck_put_box(
       x,
-      list(list(run(slide$message, plan$message$size, "#FFFFFF"))),
+      list(list(run(
+        slide$message,
+        plan$message$size,
+        .islh_deck_text_on(spec$style$message_colour)
+      ))),
       plan$message,
       label = "Message",
-      fill = islh_hex(accent, 30),
+      fill = spec$style$message_colour,
       inset = 0.2 * grow
     )
   }
 
-  footer <- plan$footer
-  put_footer <- function(x, runs, label, align, fill = NULL) {
-    .islh_deck_put_box(
-      x,
-      list(runs),
-      footer,
-      label = label,
-      fill = fill,
-      inset = 0.6 * grow,
-      align = align
-    )
+  if (spec$style$footer) {
+    x <- .islh_deck_footer(x, plan$footer, deck_title, slide$section, spec)
   }
-  small <- function(text, field = FALSE) {
-    run(text, 13 * grow, "#FFFFFF", field = field)
-  }
-  x <- put_footer(
-    x,
-    list(small(deck_title %||% "")),
-    "Footer",
-    "l",
-    fill = islh_hex("blue", 20)
-  )
-  x <- put_footer(
-    x,
-    c(
-      if (!is.null(slide$section)) {
-        list(small(paste0(slide$section, "   |   ")))
-      },
-      list(small("1", field = TRUE))
-    ),
-    "Section and slide number",
-    "r"
-  )
   if (!is.null(slide$notes)) {
     x <- officer::set_notes(
       x,
@@ -1132,11 +1238,45 @@ islh_pptx_deck <- function(
   x
 }
 
+# The strip at the bottom: the deck's title on the left, and the section and
+# slide number on the right.
+.islh_deck_footer <- function(x, box, deck_title, section, spec) {
+  fill <- spec$style$footer_colour
+  small <- function(text, field = FALSE) {
+    .islh_deck_run(
+      text,
+      13 * spec$grow,
+      .islh_deck_text_on(fill),
+      field = field
+    )
+  }
+  put <- function(x, runs, label, align, fill = NULL) {
+    .islh_deck_put_box(
+      x,
+      list(runs),
+      box,
+      label = label,
+      fill = fill,
+      inset = spec$style$margin * spec$grow,
+      align = align
+    )
+  }
+  x <- put(x, list(small(deck_title %||% "")), "Footer", "l", fill = fill)
+  section <- if (!is.null(section)) list(small(paste0(section, "   |   ")))
+  put(
+    x,
+    c(section, list(small("1", field = TRUE))),
+    "Section and slide number",
+    "r"
+  )
+}
+
 # Writing text ----------------------------------------------------------------
 
-# One line of BC Sans in inches.
+# One line of BC Sans in inches. PowerPoint uses 1.2 times the size, and a
+# little more is allowed for programs that space lines further apart.
 .islh_line_height <- function(size) {
-  size * 1.36 / 72
+  size * 1.25 / 72
 }
 
 # How many lines a title wraps to in its placeholder. Measured as bold, the
@@ -1221,7 +1361,7 @@ islh_pptx_deck <- function(
     kind = '<p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr>',
     placeholder = box$ph,
     body = paste0(
-      "<a:bodyPr/><a:lstStyle/><a:p>",
+      "<a:bodyPr><a:noAutofit/></a:bodyPr><a:lstStyle/><a:p>",
       .islh_deck_run(text, size),
       "</a:p>"
     )

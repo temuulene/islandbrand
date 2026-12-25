@@ -416,9 +416,13 @@ island_tile <- islh_stat_callout(
   direction = "higher",
   label = "Island Health, 2024",
   reference_label = "BC",
-  unit = "per 100,000"
+  unit = "per 100,000",
+  highlight = "difference"
 )
 ```
+
+`highlight = "difference"` puts the comparison in large type, since the figure
+already shows the two rates. Leave it out to put the rate in large type.
 
 Then list the slides in order, and build the deck:
 
@@ -481,8 +485,26 @@ time:
 | The words on a slide | The text in quotes in that `islh_slide()` |
 | The order of the slides | The order of the list |
 | A figure | The function that draws it, as in the sections above |
-| The colour of the message boxes | Add `accent = "blue"` (or `"fern"` or `"cedar"`) to `islh_pptx_deck()` |
+| Colours, text sizes and widths on every slide | Add `style = islh_deck_style()` to `islh_pptx_deck()` |
 | What sits beside a figure | Add or remove `callout` and `message` |
+
+For example, this style gives the whole deck green message boxes, larger titles
+and a wider column. Use it in place of the last step above:
+
+```{r deck-style, eval=FALSE}
+islh_pptx_deck(
+  "rates-update-green.pptx",
+  slides,
+  template = "island-health-template.potx",
+  style = islh_deck_style(
+    message_colour = islh_hex("fern", 30),
+    title_size = 34,
+    column_width = 0.33
+  )
+)
+```
+
+The help page `?islh_deck_style` lists everything you can change.
 
 A few things to know:
 

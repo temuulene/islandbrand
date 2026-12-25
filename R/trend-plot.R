@@ -562,7 +562,7 @@ islh_trend_plot <- function(
       }
     }
   } else {
-    ends$.label_x <- ends$.xpos + 0.02 * x_span
+    ends$.label_x <- ends$.xpos + 0.032 * x_span
   }
   moved <- abs(ends$.label_y - ends$.y) > gap * 0.15
   leaders <- ends[moved, , drop = FALSE]

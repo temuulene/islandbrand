@@ -5,9 +5,13 @@
   the title, one or two figures, and boxes beside them for number callouts and
   a short message. A footer holds the section name and slide number. Slides can
   also have alternative text and speaker notes. All the words stay editable in
-  PowerPoint. Every figure is drawn to fit its space in your PowerPoint template, so
+  PowerPoint, and `islh_deck_style()` changes the colours, sizes and widths of
+  the whole deck. Every figure is drawn to fit its space in your PowerPoint template, so
   nothing is stretched.
-* `islh_stat_callout()` writes alternative text for its tile.
+* `islh_stat_callout()` can lead with the comparison: `highlight = "difference"`
+  shows "19%" over "higher than BC". It also writes alternative text.
+* `islh_trend_plot()` leaves a little more space between a line's last point and
+  its label.
 * `islh_bar_compare()` no longer cuts off the longest bar's label on a narrow
   figure.
 * `islh_save_plot()` warns when a crowded figure is saved too short, and says
