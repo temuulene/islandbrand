@@ -3,7 +3,10 @@ title: "Interactive HTML reports"
 ---
 
 ```{r setup, include=FALSE}
-knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+# Warnings are off because plotly prints one about its own internals
+# ("No method asJSON S3 class: formula") that readers can do nothing about.
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", warning = FALSE)
+library(ggplot2)
 library(islandbrand)
 options(islh.embed_fonts = FALSE)
 widgets_available <- requireNamespace("plotly", quietly = TRUE) &&
@@ -13,9 +16,7 @@ knitr::opts_chunk$set(eval = widgets_available)
 
 Use `islh_plotly()` to add hover labels and zoom to an existing ggplot, and
 `islh_reactable()` to give a data frame search, sorting and pagination. Both
-return ordinary HTML widgets. They run in the reader's browser without a
-server, an online account or an internet connection when resources are
-embedded in the report.
+work inside an HTML report. Your readers need only a web browser.
 
 ## Set up once
 
@@ -28,20 +29,18 @@ islandbrand::islh_install_deps("html", interactive = TRUE)
 At the top of your report:
 
 ```{r report-setup, eval=FALSE}
+library(ggplot2)
 library(islandbrand)
 islh_setup(format = "html")
 ```
 
-The interactive packages are optional. Existing static reports keep their
-current dependencies. To check readiness without installing anything, use
-`islh_check("html", interactive = TRUE)`. At the console, both
-`islh_check(interactive = TRUE)` and `islh_install_deps(interactive = TRUE)`
-select HTML. Automatic detection still rejects Word and PDF renders.
+To check that you have the packages without installing anything, run
+`islh_check("html", interactive = TRUE)`.
 
 ## Make a plot interactive
 
-Start with prepared counts, such as those returned by
-`islandepi::islh_count_events()`. This example uses simulated weekly counts:
+Start with counts by date. If you have a line list,
+`islandepi::islh_count_events()` makes them. This example uses simulated weekly counts:
 
 ```{r counts}
 weekly <- data.frame(
@@ -63,28 +62,20 @@ islh_plotly(p, height = 380)
 
 Hover over a bar to see its values. Drag to zoom into a date range and
 double-click to reset. With grouped plots, click the legend to hide or show a
-series. Page scrolling stays enabled when the pointer is over the plot.
+series.
 
-Hover labels show the original reporting date and the count for that period
-and group. The bar's centre is offset for drawing; it is not the reporting
-date. The same labels apply to case tiles. Reference bands and lines identify
-their limits or mean rounded to at most two decimal places, and year
-separators have no tooltip. With custom plot
-labels, such as `ggplot2::labs(x = "Week starting", y = "Reported cases")`,
-the tooltip uses those labels too.
+The hover label shows the date and count from your data. If you change the axis
+titles, for example with `labs(x = "Week starting", y = "Reported cases")`, the
+hover label uses the new names.
 
-Ordinary ggplots work too. The helper layers partial tweaks, such as
-`theme(legend.position = "top")`, over the Island Health theme. Supplied
-complete themes, including `theme_minimal()` and `theme_islh_map()`, are kept.
-It keeps the plot's layers and scales, and puts its title, subtitle and caption
-outside the panel so zooming cannot hide them:
+Ordinary ggplots work too. `islh_plotly()` adds the Island Health theme, unless
+your plot already has a full theme such as `theme_minimal()`. In `tooltip`, name
+what the hover label should show:
 
 ```{r scatter}
-p <- ggplot2::ggplot(
-  datasets::mtcars, ggplot2::aes(wt, mpg)
-) +
-  ggplot2::geom_point(colour = islh_brand("primary")) +
-  ggplot2::labs(
+p <- ggplot(mtcars, aes(wt, mpg)) +
+  geom_point(colour = islh_brand("primary")) +
+  labs(
     title = "Fuel economy by vehicle weight",
     x = "Weight (1,000 lb)", y = "Miles per US gallon"
   )
@@ -92,11 +83,13 @@ p <- ggplot2::ggplot(
 islh_plotly(p, tooltip = c("x", "y"), height = 340)
 ```
 
-You can continue with `plotly::layout()` or `plotly::config()`. Plotly's
-conversion does not support every extension geom, map coordinate system or
-theme feature. Check the result before sharing; retain a static ggplot for
-figures that do not convert well. Interactive plots also need a text summary
-or accompanying table for readers who cannot use hover or drag controls.
+Plotly cannot convert every kind of ggplot. Maps and layers from other packages
+may look wrong, so check the result before you share it. If a figure does not
+convert well, keep the ordinary ggplot. Also describe the main result in the
+text or a table, for readers who cannot use a mouse.
+
+If you know the plotly package, you can change the result further with
+`plotly::layout()` and `plotly::config()`.
 
 ## Make a table interactive
 
@@ -109,11 +102,11 @@ islh_reactable(
 ```
 
 Type in the search box, click a column heading to sort, or move between pages.
-Column filters are optional; search, sorting and pagination are enabled by
-default. Missing values display as `Missing`.
+`filterable = TRUE` adds the filter box under each heading. Missing values show
+as `Missing`.
 
-Pass standard reactable arguments for more control. Numeric values remain
-numeric, so formatting does not change their sort order:
+To rename or format columns, use the functions from the reactable package.
+`colDef()` describes one column, and `colFormat()` sets how its numbers look:
 
 ```{r formatted-table}
 islh_reactable(
@@ -131,18 +124,26 @@ islh_reactable(
 )
 ```
 
-Use `groupBy = "area"` to group rows when the data has an `area` column.
-Titles and source notes are plain text. Cell values are escaped by default;
-enable `html = TRUE` in a column definition only for trusted markup.
+If your data has an `area` column, add `groupBy = "area"` to group the rows by
+area.
 
 ## Share a complete report
 
-In Quarto, set `embed-resources: true` so scripts, styles and fonts travel in
-one HTML file. The package's `islh-report-html` format already sets this.
-For R Markdown use `html_document` with `self_contained: true`.
+The `islh-report-html` format puts everything in one HTML file that you can send
+to others. If you use Quarto's own `html` format, add `embed-resources: true` to
+the header of your `.qmd` file:
 
-Put each widget in its own chunk, as the last expression; do not wrap it in
-`print()` or use `results: asis`. To use the complete Quarto example:
+```yaml
+---
+title: "Weekly report"
+format:
+  html:
+    embed-resources: true
+---
+```
+
+Put each interactive plot or table in its own chunk, on the last line. The
+package has a complete example. To copy it into your project:
 
 ```{r example-path, eval=FALSE}
 file.copy(
@@ -151,13 +152,13 @@ file.copy(
 )
 ```
 
-Open that file and render it to HTML. Fonts follow the `islh_setup()` setting:
-installed BC Sans faces are embedded by default, with a warning and fallback
-when unavailable. Use `embed_fonts = FALSE` to omit font embedding when every
-reader already has the font or file size matters. This guide omits embedded
-fonts to keep the page small.
+Open that file and render it to HTML.
 
-For a single standalone widget:
+If BC Sans is installed on your computer, the report includes the font, so it
+looks the same for every reader. To make a smaller file without the font, use
+`islh_setup(format = "html", embed_fonts = FALSE)`.
+
+To save one table or plot as its own HTML file:
 
 ```{r save, eval=FALSE}
 htmlwidgets::saveWidget(
@@ -168,8 +169,9 @@ htmlwidgets::saveWidget(
 
 ## Reports that also render to Word
 
-Interactive widgets require HTML. Choose a static output for the other
-format; the helpers give a clear error if used during a non-HTML render:
+Interactive plots and tables work only in HTML. If your report also renders to
+Word, use `if` and `else` to choose. `knitr::is_html_output()` is `TRUE` when
+the report is rendering to HTML:
 
 ```{r multiple-formats, eval=FALSE}
 if (knitr::is_html_output()) {
@@ -189,35 +191,29 @@ if (knitr::is_html_output()) {
 
 ## Prepare values before sharing
 
-The HTML contains the data supplied to each widget, including hidden columns,
-rows on other pages and values omitted from hover labels. Hiding a field does
-not remove it from the file. Select the intended columns and apply approved
-suppression rules before creating a widget. For example, use
-`islandepi::islh_suppress_table()` for counts and linked rates, then select
-only the resulting display columns.
+**The HTML file contains all the data you give to the plot or table.** That
+includes hidden columns, rows on other pages and values that the hover label
+does not show. A reader can find them. So suppress small counts and drop the
+columns you do not want to share before you make the plot or table.
 
-Keep suppressed numeric columns numeric: use `label = NULL`, then apply the
-display label in reactable. Turning counts into strings such as `"Suppressed"`
-would also turn numeric sorting into text sorting.
+This example replaces small counts with `NA`, then shows each `NA` as
+"Suppressed". The column stays numeric, so it still sorts from low to high:
 
 ```{r suppressed-table, eval=FALSE}
 counts <- data.frame(
   area = c("North", "Central", "South", "West"),
   cases = c(3, 105, 17, 42)
 )
-# The threshold here is illustrative; use the approved rule for your output.
-safe <- islandepi::islh_suppress_table(
-  counts, "cases", threshold = 5, label = NULL
-)
-safe <- safe[c("area", "cases")]
+
+# This hides counts of 1 to 5. Use the threshold that applies to your release.
+safe <- islandepi::islh_suppress_table(counts, "cases", threshold = 5)
+
 islh_reactable(
   safe,
   columns = list(cases = reactable::colDef(na = "Suppressed"))
 )
 ```
 
-In this example every `NA` in `cases` means suppressed. If the input also has
-ordinary missing counts, retain an approved, non-identifying status column
-to distinguish them; the `na` display option labels every `NA` alike. Never
-include a copy of the original unsuppressed column. These helpers do not
-infer suppression thresholds or authorise data for release.
+Every `NA` in the column shows as "Suppressed", including counts that were
+missing to begin with. If your data has both, add a column that says which is
+which. Never keep a copy of the original counts in the table.

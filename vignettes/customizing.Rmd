@@ -69,9 +69,7 @@ the theme of all of them, as in `plot & theme(...)`.
 
 ```{r trend-data}
 trends <- islh_example_trends()
-two_lines <- trends[
-  trends$area %in% c("Island Health", "British Columbia"),
-]
+two_lines <- subset(trends, area %in% c("Island Health", "British Columbia"))
 
 trend <- islh_trend_plot(
   two_lines,
@@ -123,7 +121,7 @@ trend +
     label = "Meets target",
     hjust = 1,
     vjust = -1,
-    size = 13 * 0.92 / .pt,
+    size = 4.2,
     fontface = "bold",
     family = islh_font_family(),
     colour = islh_hex("green", 30)
@@ -145,8 +143,9 @@ trend +
   corner. `x = 2024` with `hjust = 1` ends the text at 2024, and `y = -Inf`
   with `vjust = -1` lifts it just off the axis.
 - **Set `family` and `size`.** Older versions of ggplot2 do not take them from
-  the theme. Text layers are sized in millimetres, so divide points by `.pt`.
-  Here the label matches the line names, at 92% of the 13-point base.
+  the theme. In `annotate()` and `geom_text()`, `size` is in millimetres, not
+  points. One millimetre is about 2.85 points, so `size = 4.2` is about 12
+  points, the same as the line names.
 - **Check the axis when the target is far from the data.** The y axis
   stretches to include the target, which flattens the lines. If that hides the
   trend, state the target in the subtitle instead.
@@ -159,7 +158,7 @@ is already dashed.
 
 `islh_share_bars()` stacks shares that add to 100%, which hides the totals.
 `islh_bar_compare()` shows totals but does not split them. When readers need
-both, build the figure from ggplot2 layers and the brand pieces:
+both, build the figure from ggplot2 layers and the Island Health colours:
 
 ```{r stacked-data}
 visits <- data.frame(
@@ -173,6 +172,9 @@ visits <- data.frame(
 totals <- aggregate(count ~ year, data = visits, FUN = sum)
 totals
 ```
+
+The figure uses three layers: the bars, a number inside each segment and a
+total above each bar.
 
 ```{r stacked-bars, fig.alt="Stacked bars of clinic visits for 2022 to 2025. In-person visits, in blue at the base, stay near 400: 412, 398, 405 and 420. Virtual visits, in thistle on top, grow from 58 to 96, 171 and 248. Totals above the bars rise from 470 to 494, 576 and 668."}
 fills <- c(
@@ -190,14 +192,14 @@ ggplot(visits, aes(x = year, y = count)) +
   geom_text(
     aes(label = islh_label_rate(count, digits = 0), colour = type),
     position = position_stack(vjust = 0.5),
-    size = 13 * 0.8 / .pt,
+    size = 3.7,
     family = islh_font_family()
   ) +
   geom_text(
     data = totals,
     aes(label = islh_label_rate(count, digits = 0)),
     vjust = -0.5,
-    size = 13 * 0.92 / .pt,
+    size = 4.2,
     fontface = "bold",
     family = islh_font_family(),
     colour = islh_hex("grey", 15)
@@ -274,6 +276,8 @@ map_data$size_class <- cut(
   right = FALSE
 )
 ```
+
+Next, tie each colour to its class and draw the map:
 
 ```{r class-map, fig.width=7, fig.height=5.4, fig.alt="Map of Island Health's 14 local health areas in seven population classes, from light fern for under 5,000 to dark blue for 200,000 and over. Vancouver Island West is the only area in the lightest class and Greater Victoria the only one in the darkest. The largest group, four areas, has 50,000 to 99,999 people."}
 names(class_colours) <- levels(map_data$size_class)

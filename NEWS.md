@@ -1,3 +1,12 @@
+# islandbrand (development version)
+
+* The guides are easier to follow for R users who know no other programming
+  language. The "Writing reports" guide no longer prints a table's raw HTML,
+  and its figure example is no longer blank. Example chunks now start with
+  `{r}`, so they run when you copy them into a report. The code in the maps
+  guide uses dplyr and real boundaries, and the Git steps use RStudio rather
+  than typed commands.
+
 # islandbrand 0.2.0
 
 This release adds figures for slide decks, new guides and faster figures. Use

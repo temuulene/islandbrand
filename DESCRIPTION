@@ -29,6 +29,7 @@ Imports:
     utils
 Suggests:
     base64enc,
+    dplyr (>= 1.1.0),
     flextable (>= 0.9.10),
     ggnewscale,
     gt,
