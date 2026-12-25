@@ -12,9 +12,12 @@ scale_fill_islh_ordinal(
 )
 }
 \arguments{
-\item{family}{Island Health colour family.}
+\item{family}{One Island Health colour family, such as \code{"blue"}, for up to
+five classes. Or two, \code{c("fern", "blue")} or \code{c("cedar", "blue")}, for up
+to seven.}
 
-\item{reverse}{Reverse the light-to-dark order.}
+\item{reverse}{Reverse the order of the colours. With one family the first
+class is the darkest. With two, the first class is the lightest.}
 
 \item{...}{Additional arguments passed to \code{ggplot2::discrete_scale()}.}
 
@@ -24,8 +27,27 @@ scale_fill_islh_ordinal(
 A ggplot2 discrete scale.
 }
 \description{
-Island Health ordinal fill scale
+For ordered classes, such as severity or an urban to rural classification.
 }
+\section{Six or seven classes}{
+
+
+One colour family covers up to five classes. Combine classes to stay within
+five if you can. When a classification must stay whole, name two families:
+\code{family = c("fern", "blue")} runs from light fern to dark blue, and
+\code{c("cedar", "blue")} from light cedar to dark blue. The steps are fixed and
+at least 10 points of lightness apart, so the order also holds in greyscale
+and for colour-blind readers. Seven classes is the limit.
+
+On a map with two families:
+\itemize{
+\item Set \code{na.value = "white"}. The usual greys are as light as one of the
+classes.
+\item Set \code{limits} to every class, in order, when you compare maps. Without it, a
+class missing from one map shifts the colours of the others.
+}
+}
+
 \examples{
 \dontshow{.islh_example_font <- get0("font", getFromNamespace(".islh_state", "islandbrand"), inherits = FALSE)
 assign("font", "", envir = getFromNamespace(".islh_state", "islandbrand"))}
@@ -39,9 +61,23 @@ severity <- data.frame(
 
 ggplot2::ggplot(severity, ggplot2::aes(level, cases, fill = level)) +
   ggplot2::geom_col(show.legend = FALSE) +
-  scale_fill_islh_ordinal() +
+  scale_fill_islh_ordinal(reverse = TRUE) +
+  scale_y_islh_count() +
+  theme_islh()
+
+# Seven classes need two colour families. The first class is the lightest.
+remoteness <- data.frame(class = factor(1:7), communities = 7:1)
+ggplot2::ggplot(
+  remoteness,
+  ggplot2::aes(class, communities, fill = class)
+) +
+  ggplot2::geom_col(show.legend = FALSE) +
+  scale_fill_islh_ordinal(family = c("fern", "blue")) +
   scale_y_islh_count() +
   theme_islh()
 \dontshow{if (is.null(.islh_example_font)) rm("font", envir = getFromNamespace(".islh_state", "islandbrand")) else assign("font", .islh_example_font, envir = getFromNamespace(".islh_state", "islandbrand")); rm(.islh_example_font)}
 
+}
+\seealso{
+\code{\link[=scale_fill_islh_b]{scale_fill_islh_b()}} for numbers sorted into bands.
 }

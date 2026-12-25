@@ -51,7 +51,7 @@
         islh_epi_curve(data, date, count)  a routine surveillance curve
         scale_fill_islh()             colours for categories
         scale_colour_islh()           the same, for lines and points
-        scale_fill_islh_ordinal()     low to high within one colour
+        scale_fill_islh_ordinal()     ordered classes, up to 7 with two colours
         scale_fill_islh_signal()      red, orange, green for status
         scale_y_islh_count()          count axis with thousands separators
         theme_islh(base_size = 13)    the theme on its own, for one plot
