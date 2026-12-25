@@ -75,6 +75,11 @@ jobs:
           grep -Fq 'save-plot-show-1.png' docs/articles/islandbrand.html
           test -s docs/articles/islandbrand_files/figure-html/save-plot-show-1.png
           grep -Fq 'Replaced 1 file' docs/articles/reports.html
+          # An example chunk that runs by mistake prints a table's raw HTML.
+          if grep -lF -e '{=html}' -e 'Warning in' docs/articles/*.html; then
+            echo "The guides above show raw HTML or an R warning." >&2
+            exit 1
+          fi
 
       - name: Check reference index is complete
         run: pkgdown::check_pkgdown()

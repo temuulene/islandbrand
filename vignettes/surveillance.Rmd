@@ -17,22 +17,31 @@ knitr::opts_chunk$set(
   fig.height = 4.5,
   fig.retina = 2
 )
+library(ggplot2)
 library(islandbrand)
 islh_setup(format = "html", quiet = TRUE)
 ```
 
 `islh_epi_curve()` creates a complete Island Health surveillance figure from
-prepared counts. It returns an ordinary ggplot, so titles, annotations, scales
-and additional layers can be changed with ggplot2.
+counts by date. It returns an ordinary ggplot, so you can change titles, scales
+and layers with ggplot2.
 
-Counting and plotting are deliberately separate. When starting from a line
-list, create complete counts with `islandepi::islh_count_events()` and pass its
-result to this function.
+The function plots counts but does not make them. If you have a line list, count
+the cases first with `islandepi::islh_count_events()`. The
+[last section](#start-from-event-level-data) shows how.
+
+The examples load ggplot2 as well as islandbrand:
+
+```{r packages, eval=FALSE}
+library(ggplot2)
+library(islandbrand)
+islh_setup()
+```
 
 ## Routine weekly surveillance
 
-The input needs a date column and a whole-count column. This example is already
-aggregated by week and source.
+The data needs a column of dates and a column of whole-number counts. This
+example has one row for each week and source.
 
 ```{r weekly-data}
 weeks <- seq(as.Date("2026-01-04"), by = "week", length.out = 14)
@@ -62,17 +71,13 @@ islh_epi_curve(
 )
 ```
 
-The bar width is inferred from the distance between dates: nine tenths of the
-shortest gap, so weekly bars fill most of the week. Start dates alone cannot
-say more than that:
+The function works out the bar width from the shortest gap between dates, so
+weekly bars fill most of the week. Set `bar_width` yourself, in days, in two
+cases:
 
-- With a single period there is no gap to measure. Counts from
-  `islandepi::islh_count_events()` record their interval, which sets the
-  width; other data gets 0.9 days.
-- Monthly bars are sized to the shortest month, 28 days, and a missing period
-  looks like a gap the data never had.
-
-For irregular periods, set `bar_width` in days yourself.
+- The data has only one date, so there is no gap to measure. Counts from
+  `islandepi::islh_count_events()` do not need this.
+- The periods have different lengths.
 
 Use `position = "dodge"` when the group comparison matters more than the total:
 
@@ -89,9 +94,7 @@ islh_epi_curve(
 
 ## One rectangle per case
 
-For a small outbreak, `style = "cases"` outlines each case. The default remains
-ordinary bars because routine surveillance counts can be too large to expand
-into thousands of rectangles.
+For a small outbreak, `style = "cases"` draws one box for each case:
 
 ```{r case-curve, fig.alt="Small epidemic curve with one outlined rectangle for every case."}
 small_outbreak <- data.frame(
@@ -111,8 +114,8 @@ islh_epi_curve(
 )
 ```
 
-The function stops before creating more than 50,000 rectangles. Increase
-`max_cases` only when an individual-case display is genuinely required.
+Use ordinary bars for large counts. The function stops at more than 50,000
+boxes, unless you raise `max_cases`.
 
 ## Historical reference range
 
@@ -120,11 +123,11 @@ Supply a separate data frame with dates and lower and upper limits. A
 `reference_mean` column adds a dashed centre line.
 
 ```{r reference-curve, fig.alt="Weekly epidemic curve over a grey historical reference range and dashed historical mean."}
-totals <- aggregate(count ~ period_start, weekly_counts, sum)
+totals <- aggregate(count ~ period_start, data = weekly_counts, FUN = sum)
 
 historical_reference <- data.frame(
   period_start = weeks,
-  lower_limit = pmax(0, c(0, 0, 1, 1, 2, 2, 3, 2, 2, 1, 1, 0, 0, 0)),
+  lower_limit = c(0, 0, 1, 1, 2, 2, 3, 2, 2, 1, 1, 0, 0, 0),
   upper_limit = c(4, 4, 5, 6, 7, 9, 10, 9, 8, 7, 6, 5, 4, 4),
   reference_mean = c(2, 2, 3, 3, 4, 5, 6, 5, 5, 4, 3, 3, 2, 2)
 )
@@ -139,30 +142,16 @@ islh_epi_curve(
 )
 ```
 
-The function draws the reference but does not interpret it. Add an annotation
-or signal layer only after applying the surveillance program's approved rule.
+The function draws the range but does not say what it means. Mark a week as
+unusual only after you apply your program's approved rule.
 
-The reference needs one row per date. A reference with two rows for a date,
-such as one per source, would be drawn as one line zigzagging between them,
-so it stops instead:
+The reference data needs one row per date. If it has more, for example one row
+for each source, the function stops with an error. Keep only the rows that
+match the bars.
 
-```{r reference-duplicate, error=TRUE}
-by_source <- merge(
-  historical_reference,
-  data.frame(source = c("Community", "Facility"))
-)
-
-islh_epi_curve(
-  totals,
-  date = period_start,
-  count = count,
-  reference = by_source
-)
-```
-
-Filter the reference to the series the bars show. In a faceted figure, a
-reference with the facet column gives each panel its own band, one row per
-date and panel; a reference without it is drawn in every panel.
+If your figure has one panel per region, add the region column to the
+reference data to give each panel its own range. Without that column, every
+panel shows the same range.
 
 ## Showing uncertainty
 
@@ -179,17 +168,18 @@ Calculate the rates and their intervals first.
 estimate:
 
 ```{r interval-workflow, eval=FALSE}
-area_rates <- cbind(
-  areas["lha"],
-  islandepi::islh_crude_rate(areas$cases, areas$population)
-)
+library(dplyr)
+
+# area_counts is your own data: one row per area, with cases and population.
+area_rates <- area_counts |>
+  mutate(islandepi::islh_crude_rate(cases, population))
 ```
 
 ### Areas or groups
 
 Draw each area as a dot with a line through it for the interval. Sort areas by
-name or geography, not by rate: sorting by rate puts the smallest, least certain
-areas at both ends. A dashed line for the overall rate gives readers a
+name or geography, not by rate: sorting by rate tends to put the smallest, least
+certain areas at both ends. A dashed line for the overall rate gives readers a
 reference point.
 
 ```{r area-intervals, fig.height=4.5, fig.alt="Dot-and-whisker chart of annual rates per 100,000 for eight local health areas in alphabetical order, with a dashed line at the Island Health rate of 49.5. Vancouver Island West has the highest rate, 134, but its interval runs from 28 to 392. Cowichan Valley West has the lowest, 14, with an interval from 0.3 to 76. Every interval crosses the dashed line."}
@@ -205,17 +195,17 @@ area_rates <- data.frame(
 )
 area_rates$lha <- factor(area_rates$lha, levels = rev(area_rates$lha))
 
-ggplot2::ggplot(area_rates, ggplot2::aes(x = rate, y = lha)) +
-  ggplot2::geom_vline(
+ggplot(area_rates, aes(x = rate, y = lha)) +
+  geom_vline(
     xintercept = 49.5,
     linetype = "dashed",
     colour = islh_hex("grey", 50)
   ) +
-  ggplot2::geom_pointrange(
-    ggplot2::aes(xmin = lower, xmax = upper),
+  geom_pointrange(
+    aes(xmin = lower, xmax = upper),
     colour = islh_brand("primary")
   ) +
-  ggplot2::labs(
+  labs(
     x = "Cases per 100,000",
     y = NULL,
     title = "Annual rate by local health area",
@@ -226,7 +216,7 @@ ggplot2::ggplot(area_rates, ggplot2::aes(x = rate, y = lha)) +
 
 Say what the lines show, in the caption or the axis title. Avoid bar charts of
 rates without intervals: every bar looks equally certain. If a bar chart is
-needed, add `ggplot2::geom_errorbar()` with `width = 0.2`.
+needed, add `geom_errorbar()` with `width = 0.2`.
 
 ### Trends over time
 
@@ -238,19 +228,21 @@ monthly <- data.frame(
   month = seq(as.Date("2025-04-01"), by = "month", length.out = 12),
   rate = c(11.2, 8.7, 7.5, 6.2, 5.0, 3.7, 5.0, 7.5, 11.2, 16.2, 22.5, 18.7),
   lower = c(5.1, 3.5, 2.7, 2.0, 1.4, 0.8, 1.4, 2.7, 5.1, 8.6, 13.3, 10.5),
-  upper = c(21.3, 18.0, 16.3, 14.6, 12.8, 10.9, 12.8, 16.3, 21.3, 27.8, 35.5, 30.9)
+  upper = c(
+    21.3, 18.0, 16.3, 14.6, 12.8, 10.9, 12.8, 16.3, 21.3, 27.8, 35.5, 30.9
+  )
 )
 
-ggplot2::ggplot(monthly, ggplot2::aes(x = month, y = rate)) +
-  ggplot2::geom_ribbon(
-    ggplot2::aes(ymin = lower, ymax = upper),
+ggplot(monthly, aes(x = month, y = rate)) +
+  geom_ribbon(
+    aes(ymin = lower, ymax = upper),
     fill = islh_hex("blue", 85)
   ) +
-  ggplot2::geom_line(colour = islh_brand("primary"), linewidth = 1) +
-  ggplot2::geom_point(colour = islh_brand("primary")) +
-  ggplot2::scale_x_date(date_breaks = "2 months", date_labels = "%b\n%Y") +
-  ggplot2::expand_limits(y = 0) +
-  ggplot2::labs(
+  geom_line(colour = islh_brand("primary"), linewidth = 1) +
+  geom_point(colour = islh_brand("primary")) +
+  scale_x_date(date_breaks = "2 months", date_labels = "%b\n%Y") +
+  expand_limits(y = 0) +
+  labs(
     x = NULL,
     y = "Cases per 100,000",
     title = "Monthly rate in one local health area",
@@ -282,6 +274,8 @@ then pass the data frame to `islh_gt()` or `islh_flextable()`.
 
 ## Facet by geography
 
+Use `facet` to draw one panel for each area:
+
 ```{r faceted-curve, fig.alt="Two small-multiple epidemic curves for North and South regions."}
 regional <- rbind(
   transform(weekly_counts, region = "North", count = pmax(0, count - 1)),
@@ -298,8 +292,8 @@ islh_epi_curve(
 )
 ```
 
-For many geographic groups, faceting is generally easier to read than assigning
-every geography a different colour.
+For many areas, one panel each is easier to read than a different colour for
+each area.
 
 ### Quiet regions and unknown regions
 
@@ -351,14 +345,15 @@ Before publishing, give that panel a name readers understand:
 with_unknown$region[is.na(with_unknown$region)] <- "Region not recorded"
 ```
 
-A period with no row at all is different from a zero: the function cannot
-tell an absent row from a week nobody reported on, so it leaves the space
-empty. Fill in zeros only where reporting is known to be complete, as the next
+A week with no row at all is different from a week with zero cases. The function
+cannot tell why the row is missing, so it leaves the space empty. Fill in zeros only where reporting is known to be complete, as the next
 section explains.
 
 ## Start from event-level data
 
-The complete two-package workflow is:
+With a line list, use the two packages together. In this example, `linelist` has
+one row per case, and `expected_groups` lists every condition and region you
+expect:
 
 ```{r two-package-workflow, eval=FALSE}
 counts <- islandepi::islh_count_events(
@@ -390,8 +385,10 @@ islh_epi_curve(
 `fill = TRUE` turns a week with no events into a count of zero. That is right
 only inside `from` and `to`, and only for groups and weeks where every source
 was reporting. A week when a feed was down, or a site had not yet joined, is
-unknown rather than zero: leave it out of the window, or show it separately.
-The islandepi surveillance guide covers coverage checks before counting.
+unknown rather than zero. Leave it out of the dates you count, or show it
+separately. The
+[islandepi surveillance guide](https://temuulene.github.io/islandepi/articles/surveillance.html)
+shows how to check this before you count.
 
-The plotting package does not depend on `islandepi`; prepared counts from
-another validated workflow work equally well.
+You do not have to use islandepi. `islh_epi_curve()` accepts any data frame with
+dates and counts.

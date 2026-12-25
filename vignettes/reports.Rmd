@@ -23,23 +23,26 @@ islh_setup(format = "html", quiet = TRUE)
 ## Start a project
 
 ```{r create-project, message=TRUE}
+library(islandbrand)
+
 project <- file.path(tempdir(), "flu-season-2026")
-islandbrand::islh_create_report(project, format = "docx")
+islh_create_report(project, format = "docx")
 ```
 
-This article writes to a temporary folder so it can run anywhere; in practice,
-give the path where the project should live. The project holds:
+This guide writes to a temporary folder (`tempdir()`) so that it can run
+anywhere. In your own work, give the path where the project should live, such
+as `islh_create_report("flu-season-2026", format = "docx")`. The project holds:
 
 ```{r project-files}
 list.files(project, recursive = TRUE)
 ```
 
-That is a Quarto project that renders as it stands. Open the `.Rproj`
+This is a Quarto project that is ready to render. Open the `.Rproj`
 file, run `islh_install_deps("docx")` once on that machine, then open
 `report.qmd` and click **Render**. Replace the example data with your own.
 
 `format` takes `"html"`, `"docx"` or `"both"`. With `"both"`, the report
-chooses its table engine at render time, so one file produces either output.
+makes the right kind of table for each one, so one file produces either output.
 
 `islh_create_report()` writes only into a new or empty folder. A folder
 holding anything, even only a hidden `.git` or `.gitignore`, makes it stop
@@ -48,33 +51,37 @@ replaced.
 
 ## Keep the project in Git
 
-Commit the whole project. The `.gitignore` the scaffold writes leaves
-rendered reports out but keeps everything needed to render them, including
-the Word template inside `_extensions`:
+Skip this section if your team does not use Git.
 
-```{r gitignore}
-writeLines(readLines(file.path(project, ".gitignore")))
-```
+Commit the whole project. It comes with a `.gitignore` file, which lists the
+files Git should skip. Git skips your rendered reports, because anyone can
+render them again. It keeps everything needed to render them, including the
+Word template, `islh-report-reference.docx`. That file is in the
+`_extensions/islh/islh-report` folder. Without it, a colleague who downloads
+the project cannot render it to Word.
 
-The `!` lines matter: without them `*.docx` would also leave out
-`islh-report-reference.docx`, and a colleague who cloned the project could
-not render it to Word. To confirm Git keeps the template, run this in the
-project folder. It prints nothing when the file is kept:
+To check that Git has the template, use the **Git** pane in RStudio:
 
-```sh
-git check-ignore -v _extensions/islh/islh-report/islh-report-reference.docx
-```
+1. Click **History** and choose the commit that added the project.
+2. Look for `islh-report-reference.docx` in the list of files.
 
-A project created with an older version of the package may have a
-`.gitignore` without those lines. Add them, then commit the template:
+If the template is not there, the project may come from an older version of
+the package. To add it:
 
-```sh
-git add _extensions _islh-manifest.csv
-git commit -m "Track the Island Health Word template"
-```
+1. Open `.gitignore` from the **Files** pane and add these two lines at the
+   end. The `!` means "keep these files".
 
-The surest check is a fresh clone: clone the project into a new folder and
-render it there. If it renders, nothing it needs is left out of Git.
+    ```
+    !/_extensions/**/*.docx
+    !/_extensions/**/*.html
+    ```
+
+2. Save the file. The template now shows in the **Git** pane.
+3. Tick the box beside the template and beside `.gitignore`, click **Commit**,
+   write a short message and click **Commit** again.
+
+The surest check is to download the project from Git into a new folder and
+render it there. If it renders, nothing is missing.
 
 ## Add the format to a project you already have
 
@@ -82,18 +89,18 @@ render it there. If it renders, nothing it needs is left out of Git.
 existing <- file.path(tempdir(), "respiratory-summary")
 dir.create(existing)
 
-islandbrand::islh_use_quarto(existing)
-islandbrand::islh_use_brand(existing)
+islh_use_quarto(existing)
+islh_use_brand(existing)
 ```
 
-Run from inside your project, both calls need no argument.
+When your own project is open in RStudio, leave the brackets empty:
+`islh_use_quarto()` and `islh_use_brand()`.
 
-The first copies the Island Health Quarto extension into `_extensions/`; the
-second copies `_brand.yml` alongside it. Quarto only looks for extensions
-inside the project directory, which is why these are copies rather than
-references into your R library.
+The first function copies the Island Health report format into a folder named
+`_extensions`. The second copies the brand colours and logos. Quarto looks for
+these files inside your project, so each project needs its own copy.
 
-Then name the format:
+Then name the format in the header at the top of your `.qmd` file:
 
 ```yaml
 ---
@@ -104,93 +111,71 @@ format: islh-report-docx    # or islh-report-html
 
 ## Keeping a project up to date
 
-Because those files are copies, they age. A fix to the Word reference document
-reaches your report only when the copy in your project is replaced. Re-copying
-blindly is not the answer either, since people edit `_brand.yml` for a
-program's own colours and lose that work without warning.
+Your project holds copies of the brand files, so a newer version of the package
+does not change them. Two functions help you update the copies without losing
+your own edits.
 
-`islh_check_project()` reports where a project stands. It reads only. To show
-what it finds, suppose someone added their program's colour to `_brand.yml` and
-deleted one of the logos:
+`islh_check_project()` tells you which files are out of date. It changes
+nothing. To show what it finds, this code adds a line to `_brand.yml`, as if a
+colleague had edited it, and deletes one of the logos:
 
-```{r edit-project}
-cat("# Program accent colour added locally\n",
-    file = file.path(project, "_brand.yml"), append = TRUE)
+```{r edit-project, results="hide"}
+brand_file <- file.path(project, "_brand.yml")
+write("# Our program's colour", brand_file, append = TRUE)
+
 file.remove(file.path(project, "logos", "islh-logo-stacked-white.svg"))
 ```
 
 ```{r check-project, message=TRUE}
-islandbrand::islh_check_project(project)
+islh_check_project(project)
 ```
 
-Each file is up to date, out of date, missing, or edited here. A project
-created by `islh_create_report()` records which version of each file it
-installed, in `_islh-manifest.csv`, and that record is what separates a file
-that is merely old from one you have changed. Commit it with the rest of the
-project.
+Each file is up to date, out of date, missing, or edited here. The file
+`_islh-manifest.csv` records what the package installed, which is how the
+function can tell an old file from one you edited. Keep it with the project.
 
-`islh_update_project()` brings the out-of-date and missing files forward.
-Anything you have edited is left alone, and whatever it replaces is copied
-into a new folder under `_islh-backup` first.
+`islh_update_project()` replaces the out-of-date and missing files. It leaves
+alone any file you have edited. Before it replaces a file, it saves the old
+one in a new folder inside `_islh-backup`.
 
 ```{r update-project, message=TRUE}
 # See what would change without changing anything.
-islandbrand::islh_update_project(project, dry_run = TRUE)
+islh_update_project(project, dry_run = TRUE)
 
-islandbrand::islh_update_project(project)
+# Then make the changes.
+islh_update_project(project)
 ```
 
 The missing logo is back, and the edited `_brand.yml` is untouched.
 
-If you meant to discard your own edits, `force = TRUE` replaces those files
-too. The backup is what makes that recoverable:
+To discard your own edits, add `force = TRUE`. It replaces those files too:
 
 ```{r force-update, message=TRUE}
-islandbrand::islh_update_project(project, force = TRUE)
+islh_update_project(project, force = TRUE)
 ```
 
-Each update that replaces files writes a new backup folder, named for the
-time it ran, and never writes into an earlier one. Two updates in the same
-second get two folders. So every backup holds the files as they were before
-that update:
+Each update that replaces files makes a new backup folder, named for the date
+and time. To see what the backups hold:
 
 ```{r backups}
-backups <- list.dirs(file.path(project, "_islh-backup"), recursive = FALSE)
-basename(backups)
-list.files(backups, recursive = TRUE)
+list.files(file.path(project, "_islh-backup"), recursive = TRUE)
 ```
 
-To restore a file, copy it from the backup back to the same place in the
-project. Here the edited `_brand.yml` comes back from the newest backup:
+To restore a file, copy it from the backup folder to its old place in the
+project. You can do that in File Explorer. Keep the backups until you have
+checked the update, because a backup may be the only copy of your edit. Git
+skips `_islh-backup`, so delete the folder yourself when you no longer need it.
 
-```{r restore-backup, message=TRUE}
-newest <- backups[length(backups)]
-file.copy(
-  file.path(newest, "_brand.yml"),
-  file.path(project, "_brand.yml"),
-  overwrite = TRUE
-)
-islandbrand::islh_check_project(project)
-```
-
-A backup of a file you edited may be the only copy of that edit, unless it
-was committed to Git: the package cannot make it again. Keep backups until
-you have checked the update. `_islh-backup` is left out of Git, so delete it
-yourself when you no longer need it.
-
-A project scaffolded before this feature existed has no manifest, so a file
-that differs from the installed version is reported as unverifiable rather than
-guessed at, and is left alone until you replace it with `force = TRUE`.
-
-An update that changes nothing leaves the manifest as it was, so Git shows no
-change.
+A project made with an older version of the package may have no
+`_islh-manifest.csv`. The functions then cannot tell whether you edited a file
+or it is only old. They leave the file alone until you use `force = TRUE`.
 
 ## The setup chunk
 
 Every Island Health report starts the same way:
 
-````
-```r
+````{verbatim}
+```{r}
 #| label: setup
 #| include: false
 library(islandbrand)
@@ -198,13 +183,16 @@ islh_setup()
 ```
 ````
 
+The lines that start with `#|` are Quarto chunk options. `include: false` runs
+the chunk but leaves its code and messages out of the report.
+
 ## Figures
 
 Give every figure a caption and alt text. Alt text is what a screen-reader
 user gets instead of the picture, so describe what the figure *shows*, not
 that it is a bar chart:
 
-````
+````{verbatim}
 ```{r}
 #| label: fig-encounters
 #| fig-cap: "Encounters by program"
@@ -212,14 +200,15 @@ that it is a bar chart:
 #|   at 184, then public health at 79."
 #| fig-width: 6
 #| fig-height: 3.2
+
+# Your plot code goes here.
 ```
 ````
 
-Reference it in prose with `@fig-encounters` so the numbering stays right when
-you move things around.
+Write `@fig-encounters` in your text to refer to the figure. Quarto fills in
+the number, and keeps it right when you move figures around.
 
-Here is the complete figure code with package data. This chunk is evaluated
-when the website is built, so the figure below is the actual result.
+This is the plot code, with the example data from the package:
 
 ```{r report-figure, fig.alt="Bar chart of example program encounters, with Primary care highest."}
 library(ggplot2)
@@ -248,18 +237,16 @@ islh_gt(
 )
 ```
 
-In a dual-format report, select the table engine from the output format,
-and put the caption in the chunk options, not in the table call. Quarto then
-numbers it, places it above the table in both formats, and lets you refer to
-it as `@tbl-programs`. A caption set in both places prints twice. This is the
-convention the scaffolded `report.qmd` uses:
+A Word table needs `islh_flextable()` instead. If your report renders to both
+HTML and Word, use `if` and `else` to choose. `knitr::is_html_output()` is
+`TRUE` when the report is rendering to HTML:
 
-````
+````{verbatim}
 ```{r}
 #| label: tbl-programs
-#| tbl-cap: "Encounters by program, April 2025 to March 2026"
+#| tbl-cap: "Encounters by program"
 
-if (identical(getOption("islh.output_format"), "html")) {
+if (knitr::is_html_output()) {
   islh_gt(report_data)
 } else {
   islh_flextable(report_data)
@@ -267,17 +254,13 @@ if (identical(getOption("islh.output_format"), "html")) {
 ```
 ````
 
-`islh_setup()` sets `islh.output_format` to `"html"` or `"docx"` from the
-render, so the same chunk works in both. This article is HTML, so it takes
-the first branch:
+Put the caption in `tbl-cap`, as here, and leave `title` out of the table
+function. A caption in both places prints twice. Quarto numbers the table, and
+you can refer to it in your text as `@tbl-programs`.
 
-```{r dual-format-table}
-if (identical(getOption("islh.output_format"), "html")) {
-  islh_gt(report_data)
-} else {
-  islh_flextable(report_data)
-}
-```
+A report made with `islh_create_report(format = "both")` already chooses
+between the two. It checks a setting that `islh_setup()` makes, called
+`islh.output_format`. Both ways work.
 
 ## Grouped tables
 
@@ -311,32 +294,31 @@ islh_gt(
 )
 ```
 
-`islh_flextable()` takes the same `groupname_col`, with the same shaded
-heading rows, so a dual-format report groups its table in both outputs. Word
-tables have no separate row-label column, so keep that column first. This is
+`islh_flextable()` also takes `groupname_col` and makes the same shaded heading
+rows. It has no `rowname_col`, so put that column first in your data. This is
 the Word version of the same table:
 
 ```{r grouped-word, eval=requireNamespace("flextable", quietly = TRUE) && requireNamespace("officer", quietly = TRUE)}
 islh_flextable(sites, groupname_col = "HSDA")
 ```
 
-In a dual-format report, choose between the two as in the previous section.
+If your report renders to both formats, choose between the two with `if` and
+`else`, as in the previous section.
 
 ## Word output
 
-The Word format uses a reference document built from the official Island
+The Word format uses a template built from the official Island
 Health letterhead: the logo header, the `Island Health / Page X of Y` footer,
 BC Sans, and headings in the letterhead's dark blue.
 
 Things to know:
 
-- The table of contents is a Word field, which Pandoc writes empty. Some Word
-  versions offer to update fields when the document opens; others show the
-  table empty until you update it. To fill or refresh it, right-click it and
+- The table of contents starts empty. Some Word versions offer to fill it when
+  you open the document. To fill or refresh it yourself, right-click it and
   choose **Update Field**, then **Update entire table**. Do this again after
   editing the document in Word, and before saving the copy you release.
 - Word locks a file it has open. Close `report.docx` before re-rendering, or
-  the render fails on a permission error.
+  the render fails with a "permission denied" error.
 - Check the final document in Microsoft Word itself, on the version the team
   uses. LibreOffice and web previews lay out pages differently. Look at the
   table of contents, the page numbers in the footer, long tables, grouped
@@ -350,39 +332,40 @@ be installed on your machine — once, from
 what was found. Without it, output falls back to another font; everything else
 still works.
 
-**Windows plot pane warns about the font database.** Base graphics devices on
-Windows resolve font names through R's own font database rather than through
-`systemfonts`. `islh_setup()` registers the family to stop the warnings. If
-they persist, set the RStudio graphics backend to AGG under
-*Tools > Global Options > General > Graphics*.
+**The RStudio plot pane warns that a font is not in the font database.**
+`islh_setup()` normally prevents this on Windows. If you still see the warning,
+open *Tools > Global Options > General > Graphics* in RStudio and set
+**Backend** to **AGG**.
 
 **Figures vanish from the rendered document.** On Windows, a path longer than
 260 characters silently drops figures. Keep the project somewhere short, not
 several folders deep in a synced drive.
 
 **A package is missing or too old.** `islh_check()` names it and gives you the
-command. `islh_install_deps()` runs that command for you. Both use base R's
-`install.packages()` with `type = "binary"`, because Island Health laptops
-block installers that unpack with their own helper binary and have no compiler
-for a source build.
+command. `islh_install_deps()` runs that command for you. Both use
+`install.packages()` with `type = "binary"`, which works on Island Health
+laptops.
 
 ## Before anything leaves your team
 
 Reports built this way are ordinary files with no access controls. The HTML
 format embeds its images, styles and, where BC Sans is installed, the font in
-the one file, so it opens anywhere, offline, as sent. That makes it portable, not protected: anyone who
-receives the file can open it and forward it. Control access where the file
-is stored and how it is sent.
+one file, so it opens anywhere without an internet connection. Anyone who
+receives the file can open it and forward it, so take care where you store it
+and how you send it.
 
 Never put identifiable information in a report, and suppress small cells
 before sharing:
 
 ```r
-counts$cases <- islandepi::islh_suppress(counts$cases, threshold = 5)
+my_data$cases <- islandepi::islh_suppress(my_data$cases, threshold = 5)
 ```
 
-`islandepi::islh_suppress_table()` does a whole table, and its `complementary`
-argument
-handles the case where a visible total would let a reader recover a suppressed
-cell by subtraction. The threshold is yours to set — check the rule your
-release is governed by.
+This replaces counts of 1 to 5 with `NA` and leaves zeros as they are. To keep
+counts of 5, add `inclusive = FALSE`. Check which threshold applies to your
+release.
+
+`islandepi::islh_suppress_table()` works on a whole table. If the table shows a
+total, a reader may be able to subtract the other cells from it and work out
+the hidden one. Add `complementary = TRUE` to hide a second cell and prevent
+that.

@@ -63,8 +63,16 @@ without GitHub access.
 
 ## A complete first example
 
-The package includes a small data set so every example can run without a
-network connection.
+Load the package and run `islh_setup()`, which applies the Island Health theme
+to your plots:
+
+```{r load, eval=FALSE}
+library(islandbrand)
+islh_setup()
+```
+
+The package includes a small data set, so you can run every example without an
+internet connection:
 
 ```{r example-data}
 counts <- islh_example_data()
@@ -103,14 +111,18 @@ islh_gt(
 ```
 
 `islh_gt()` also takes a table already built with `gt`, and returns an
-ordinary `gt` table. So formatting can go before the styling, such as number
-formats, and after it, such as a footnote:
+ordinary `gt` table. So you can use any `gt` function before it, such as
+`fmt_number()`, or after it, such as `tab_footnote()`:
 
 ```{r example-table-steps}
 counts |>
   gt::gt() |>
   gt::fmt_number(columns = encounters, decimals = 0) |>
-  gt::cols_label(program = "Program", encounters = "Encounters") |>
+  gt::cols_label(
+    program = "Program",
+    encounters = "Encounters",
+    median_wait_minutes = "Median wait (minutes)"
+  ) |>
   islh_gt(title = "Program activity") |>
   gt::tab_footnote(
     "Counts are illustrative.",
@@ -118,16 +130,15 @@ counts |>
   )
 ```
 
-For Word, replace that call with `islh_flextable(counts)`. The Word table is
-rendered by Word rather than the browser, so it is demonstrated in the
-generated report project instead of duplicated on this HTML page.
+For Word, use `islh_flextable(counts)` instead. See
+[Writing reports](reports.html#grouped-tables) for an example.
 
 ## Set up a report
 
-Put one setup call near the top of a Quarto document:
+Put one setup chunk near the top of a Quarto document:
 
-````
-```r
+````{verbatim}
+```{r}
 #| label: setup
 #| include: false
 library(islandbrand)
@@ -136,17 +147,14 @@ islh_setup()
 ````
 
 With `format = "auto"`, the default, `islh_setup()` detects HTML or Word and
-selects the matching table system. Outside a render it configures plots only.
-Loading the package by itself does not change themes or options.
+sets up tables to match. When you run code in the console, it sets up plots
+only. Loading the package by itself does not change themes or options.
 
-### Putting the session back
+### Undo the setup
 
-`islh_setup()` changes the session, not just the next plot: the active ggplot2
-theme, the geom defaults, knitr's graphics device and the table settings. That
-is what a report render wants, since the session exists to produce one
-document. It is rarely what you want at the console.
-
-`islh_reset()` undoes it:
+`islh_setup()` changes every plot and table you make until you restart R, not
+just the next one. That is what a report needs. In the console, you may want
+the usual ggplot2 look back. `islh_reset()` undoes the setup:
 
 ```{r reset, message=TRUE}
 islh_setup()
@@ -159,46 +167,42 @@ islh_reset()
 islh_setup(format = "html", quiet = TRUE)
 ```
 
-`with_islh()` applies the theme around one block and restores the session
-afterwards, including when the block fails. Use it inside a function, in a
-test, or whenever the theme should not outlive the code that wanted it:
+To style one plot and leave the rest of your session alone, wrap the plot in
+`with_islh()`:
 
-```{r with-islh}
-before <- ggplot2::theme_get()
-
-plot <- with_islh(
-  ggplot2::ggplot(datasets::mtcars, ggplot2::aes(wt, mpg)) +
-    ggplot2::geom_point(),
+```{r with-islh, fig.alt="Scatter plot of fuel economy by vehicle weight in the Island Health theme. Heavier cars travel fewer miles per gallon."}
+weight_plot <- with_islh(
+  ggplot(mtcars, aes(wt, mpg)) +
+    geom_point() +
+    labs(x = "Weight (1,000 lb)", y = "Miles per US gallon"),
   format = "plots"
 )
 
-# The plot keeps the Island Health styling; the session does not.
-identical(ggplot2::theme_get(), before)
+weight_plot
 ```
 
-A plot returned from the block takes its own copy of the theme, the default
-colour scales and the geom colours, so it looks the same when you print it
-later.
+The plot keeps the Island Health look when you print it later. Your other
+plots do not change.
 
-Check optional dependencies before rendering a report. Name the format: a
-plain `islh_check()` at the console checks plots only, because no render is
-running to say which format is wanted.
+Before you render a report, check that you have the packages it needs. Name the
+format, because a plain `islh_check()` in the console checks plots only:
 
-```{r dependency-check}
-check <- islh_check("html", quiet = TRUE)
-check[c("format", "tables", "ok")]
+```{r dependency-check, message=TRUE}
+islh_check("html")
 ```
 
-If `ok` is `FALSE`, run `islh_install_deps("html")`, `"docx"` or `"both"` once
+If the message lists missing packages, run `islh_install_deps("html")`, `"docx"` or `"both"` once
 on that computer.
 
-If setup fails part way, for example because a table package is broken, it
-puts the session back as it found it, so there is nothing to reset.
+If `islh_setup()` stops with an error, it changes nothing, so there is nothing
+to reset.
 
 ## Colours and scales
 
-Use role names when the colour has a meaning. This keeps the report aligned if
-the brand tokens change later.
+Use a name such as `"primary"` or `"warning"` when the colour has a meaning.
+Your report then stays on brand if the brand colours change later. For any
+other shade, give `islh_hex()` a colour family and a step: a low number is
+dark and a high number is light.
 
 ```{r brand-colours}
 islh_brand("primary")
@@ -221,18 +225,16 @@ directly instead of asking colour alone to carry the distinction.
 
 ## Save output consistently
 
-`islh_save_plot()` applies standard report or slide dimensions and draws with
-the `ragg` device, which gives the same text and lines on every computer. It
-needs `ragg` installed, and stops with the install command if it is not:
-`install.packages("ragg", type = "binary")`.
+`islh_save_plot()` saves a PNG at a standard report or slide size. It uses the
+`ragg` package, so text and lines look the same on every computer. If you do
+not have `ragg`, run `install.packages("ragg", type = "binary")`.
 
 ```{r save-plot}
 path <- file.path(tempdir(), "encounters.png")
 islh_save_plot(path, encounter_plot, preset = "report")
 ```
 
-It returns the saved path invisibly. This is the file it wrote, 6.5 by 4.2
-inches at 300 dots per inch:
+This is the saved file, 6.5 by 4.2 inches at 300 dots per inch:
 
 ```{r save-plot-show, echo=FALSE, out.width="100%", fig.alt="The saved report-size PNG of the encounters bar chart."}
 # Copy the saved file next to the article's own figures so the website
@@ -251,7 +253,9 @@ islh_create_report(project, format = "both")
 list.files(project)
 ```
 
-Here the project goes to a temporary folder; give your own path in practice.
+Here the project goes to a temporary folder (`tempdir()`) so that the example
+leaves nothing behind. In your own work, give a path such as
+`"2026-flu-season"`.
 
 The project contains a working report, the Island Health Quarto extension,
 brand configuration and example data. Open the generated `.Rproj`, replace the

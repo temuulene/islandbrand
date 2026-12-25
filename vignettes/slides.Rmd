@@ -29,6 +29,13 @@ team follows so every slide looks and rounds the same way.
 
 All the data in this guide is simulated.
 
+Start with the same two lines as any report:
+
+```{r load, eval=FALSE}
+library(islandbrand)
+islh_setup()
+```
+
 ## The rules
 
 1. **One figure per slide**, made with these functions.
@@ -59,31 +66,30 @@ trends <- islh_example_trends()
 head(trends[c("area", "period", "value", "lower", "upper")])
 ```
 
-With islandepi, `islh_add_totals()` builds the HSDA, Island Health and BC
-rows from a table of local health areas, and `islh_crude_rate()` adds the
-rates:
+If you have a table of cases and population by local health area, the islandepi
+package can build the rest. `islh_add_totals()` adds the HSDA, Island Health
+and BC rows, and `islh_crude_rate()` adds the rates. Here `lha_counts` and
+`bc_counts` stand for your own data:
 
 ```{r totals, eval=FALSE}
 library(dplyr)
 library(islandepi)
 
-table <- lha_counts |>
+my_rates <- lha_counts |>
   islh_add_totals(
     area = lha,
     values = c(cases, population),
     by = year,
     bc = bc_counts
   ) |>
-  rename(area = lha, period = year) |>
-  mutate(
-    islh_crude_rate(cases, population) |> select(value = rate, lower, upper)
-  )
+  mutate(islh_crude_rate(cases, population)) |>
+  rename(area = lha, period = year, value = rate)
 ```
 
-Filter on `area_level` to one level plus the comparators before plotting
-(`area_level != "LHA"` for HSDAs, or `area_level != "HSDA"` for local health
-areas). With that shape, anyone on the team can make their own figures
-without rebuilding them from raw data.
+The result has rows for local health areas and for HSDAs. Keep one of the two
+before you plot. `filter(area_level != "LHA")` keeps the HSDAs, and
+`filter(area_level != "HSDA")` keeps the local health areas. Island Health and
+BC stay in both.
 
 ## Fixed colours for every area
 
@@ -106,28 +112,27 @@ colours instead, and a message says so.
 ## Trend lines
 
 `islh_trend_plot()` covers the trend slides. Each line is named at its end
-with its latest value (using short names such as `"Central Island"` and
-`"BC"` by default), so there is no legend. With `zero = "auto"`, the y axis
-starts at zero when values sit near zero and frames the data cleanly
-otherwise; pass `zero = TRUE` or `zero = FALSE` to override.
+with its latest value, so there is no legend. The y axis starts at zero only
+when the values are close to zero. Use `zero = TRUE` or `zero = FALSE` to
+choose for yourself.
 
 ```{r trend, fig.alt="Two lines from 2015 to 2024. Island Health, in dark blue, stays above BC, a dashed grey line. Both dip in 2020 and 2021. Island Health ends at 534.4 per 100,000 and BC at 448.4."}
 islh_trend_plot(
-  trends[trends$area %in% c("Island Health", "British Columbia"), ],
+  subset(trends, area %in% c("Island Health", "British Columbia")),
   title = "Island Health stays above the provincial rate",
   y_title = "Rate per 100,000"
 )
 ```
 
-Add `lower` and `upper` for confidence intervals. With 1 or 2 lines, they
-draw as soft ribbons; with 3 or more lines they default to clean end-year
-whiskers so bands do not pile up (set `ci = "ribbon"`, `"end"` or `"none"`
-to choose). South Island is Blue, Central Island is Fern, and North Island
+Add `lower` and `upper` for confidence intervals. With 1 or 2 lines, they are
+shaded bands. With 3 or more lines, bands would overlap, so each line gets one
+interval at its last year. Set `ci = "ribbon"`, `"end"` or `"none"` to choose.
+South Island is Blue, Central Island is Fern, and North Island
 is Thistle:
 
 ```{r trend-hsda, fig.alt="Five lines from 2015 to 2024 with 2024 confidence whiskers: Central Island in fern, North Island in thistle, Island Health in dark blue, South Island in blue and a dashed grey BC line. Central ends highest at 580.5 and BC lowest at 448.4."}
 islh_trend_plot(
-  trends[trends$area_level != "LHA", ],
+  subset(trends, area_level != "LHA"),
   lower = lower,
   upper = upper,
   title = "Central Island has the highest rate"
@@ -137,14 +142,14 @@ islh_trend_plot(
 ### Showing all 14 local health areas
 
 More than five lines, not counting Island Health and BC, cannot be told
-apart in one panel. With `layout = "auto"`, `islh_trend_plot()` switches to
-an **HSDA spotlight plot** (`layout = "hsda_spotlight"`) for local health
-areas: three side-by-side HSDA panels showing the full 10-year trend for
-every local health area in light grey, Island Health and BC as usual, and
-the highest and lowest areas in each HSDA highlighted and labelled.
+apart in one panel. For local health areas, `islh_trend_plot()` then draws one
+panel for each HSDA. The highest and lowest areas in each panel are in colour
+with a label, and the other areas are light grey. Island Health and BC look
+the same as before.
 
 ```{r trend-lha, fig.width=11, fig.height=4.8, fig.alt="HSDA spotlight of 2015 to 2024 rates per 100,000 in three panels. In 2024 the highest and lowest areas were Greater Victoria (502.8) and Saanich Peninsula (384.8) in South Island, Alberni/Clayoquot (761.9) and Oceanside (501.6) in Central Island, and Vancouver Island West (773.6) and Comox Valley (452.3) in North Island. Island Health was 534.4 and BC 448.4."}
-lha <- trends[trends$area_level %in% c("LHA", "Island Health", "British Columbia"), ]
+lha <- subset(trends, area_level != "HSDA")
+
 islh_trend_plot(
   lha,
   title = "Wide gaps between the highest and lowest areas in every HSDA",
@@ -152,22 +157,18 @@ islh_trend_plot(
 )
 ```
 
-Every slide tells a slightly different story, so `layout` lets you pick from
-several views of the exact same table:
+The `layout` argument draws the same table in other ways. Pick the one that
+suits your message:
 
-- `layout = "hsda_spotlight"` (default for local health areas): three
-  side-by-side HSDA panels highlighting the highest and lowest areas in each
-  (`highlight = "extremes"`, or pass specific area names).
-- `layout = "dumbbell"` (default for other multi-group tables): start-to-latest
-  change and rank grouped by HSDA; set `group_by = "none"` for one flat ranked
-  list.
-- `layout = "sparkbar"`: 10-year sparklines beside each area's latest value
-  and 95% confidence whisker (needs patchwork).
-- `layout = "small_multiples"`: clean white aligned grid with two-line panel
-  headers (area name + latest value) and a light shaded range band across
-  all areas (`context = "range"`, `"lines"` or `"none"`).
-- `layout = "hsda"`: one tinted row of small multiples per HSDA (needs
-  patchwork).
+| `layout` | What it shows |
+|---|---|
+| `"hsda_spotlight"` | The figure above. To choose which areas to label, give their names to `highlight`. |
+| `"dumbbell"` | The first and latest value of each area, joined by a line and sorted within each HSDA. Add `group_by = "none"` for one sorted list. |
+| `"small_multiples"` | One small panel for each area. The grey band covers the range of all areas. |
+| `"sparkbar"` | A small trend line for each area beside its latest value and confidence interval. Needs the patchwork package. |
+| `"hsda"` | One row of small panels for each HSDA. Needs the patchwork package. |
+
+The dumbbell layout shows how far each area has moved:
 
 ```{r trend-lha-dumbbell, fig.width=10, fig.height=6, fig.alt="Connected dot plot of all 14 local health areas grouped by South, Central and North Island. Open dots show 2015 rates and filled dots show 2024 rates, with vertical lines for Island Health (534.4), headed by a diamond, and BC (448.4). Vancouver Island West is highest at 773.6 and Saanich Peninsula lowest at 384.8."}
 islh_trend_plot(
@@ -177,6 +178,8 @@ islh_trend_plot(
   y_title = "Rate per 100,000"
 )
 ```
+
+Small panels show the shape of each trend:
 
 ```{r trend-lha-options, fig.width=11, fig.height=5.5, fig.alt="Aligned grid of 14 small panels, each showing one local health area in its HSDA colour against a light grey all-area range band, dark blue Island Health line and dashed grey BC line, with the area name and 2024 rate on two lines above each panel."}
 islh_trend_plot(
@@ -193,14 +196,13 @@ in the *Surveillance figures* guide.
 
 ## Bars by region
 
-Recognized Island Health areas keep their fixed HSDA colours (Central in
-fern, North in thistle, South in blue) and short names automatically, while
-Island Health stays dark blue and BC stays grey. Set `area_colours = FALSE`
-to mute all non-comparator bars to light blue instead.
+Bars use the same colours and short names as the trend lines. Set
+`area_colours = FALSE` to draw every bar except Island Health and BC in light
+blue.
 
 ```{r bars, fig.alt="Horizontal bars for 2024, sorted from highest to lowest: Central Island 580.5 in fern, North Island 550.6 in thistle, Island Health 534.4 in dark blue, South Island 456.4 in blue, and BC 448.4 in grey."}
 islh_bar_compare(
-  trends[trends$period == 2024 & trends$area_level != "LHA", ],
+  subset(trends, period == 2024 & area_level != "LHA"),
   lower = lower,
   upper = upper,
   title = "Central and North Island lead in 2024"
@@ -210,8 +212,12 @@ islh_bar_compare(
 ### Counts by year and leading causes
 
 `islh_bar_compare()` also draws the yearly count slides and the leading
-causes by age. Turn off the comparators, keep the years in order and draw
-them upright:
+causes by age. For counts by year, change four settings:
+
+- `comparators = NULL`, because there is no Island Health or BC bar
+- `format = "count"` for whole numbers
+- `sort = FALSE` to keep the years in order
+- `horizontal = FALSE` to draw the bars upright
 
 ```{r yearly, fig.alt="Upright bars of yearly case counts from 2016 to 2025, each labelled. Counts dip in 2020 and 2021 to 160 and 175, then rise every year to 334 in 2025."}
 yearly <- data.frame(
@@ -222,7 +228,7 @@ islh_bar_compare(
   yearly,
   value = cases,
   area = year,
-  comparators = character(),
+  comparators = NULL,
   format = "count",
   sort = FALSE,
   horizontal = FALSE,
@@ -248,7 +254,7 @@ islh_bar_compare(
   causes,
   value = rate,
   area = cause,
-  comparators = character(),
+  comparators = NULL,
   title = "Cancer leads deaths at ages 45 to 64",
   value_title = "Deaths per 100,000"
 )
@@ -267,19 +273,27 @@ islh_age_sex_bars(rates, title = "Rates rise with age in both sexes")
 
 ## Seasons
 
-```{r seasons, fig.alt="Five seasons of weekly counts by week of season. Four earlier seasons are grey; the current 2025-26 season is a heavy dark blue line that reaches 159 cases by week 15."}
-seasons <- expand.grid(
-  season_week = 1:30,
-  season = c("2021-22", "2022-23", "2023-24", "2024-25", "2025-26")
-)
-peak <- c(10, 14, 18, 12, 16)[as.integer(seasons$season)]
-seasons$value <- round(peak * 10 * exp(-((seasons$season_week - peak) / 5)^2) + 5)
-seasons <- seasons[!(seasons$season == "2025-26" & seasons$season_week > 15), ]
+`islh_season_plot()` draws one line for each season. It needs the week of the
+season, the season and the count. The latest season is dark blue. Here it stops
+at week 7, because the season is still under way:
 
-islh_season_plot(seasons, title = "This season is rising faster than most")
+```{r seasons, fig.alt="Three seasons of weekly counts by week of season. The two earlier seasons are grey, with peaks of 52 and 63. The current 2025-26 season is a heavy dark blue line that is above both in every week so far and reaches 88 cases by week 7."}
+seasons <- data.frame(
+  season = rep(c("2023-24", "2024-25", "2025-26"), times = c(12, 12, 7)),
+  season_week = c(1:12, 1:12, 1:7),
+  value = c(
+    4, 7, 12, 20, 33, 47, 52, 44, 31, 19, 11, 6,
+    5, 6, 9, 14, 22, 35, 51, 63, 58, 40, 24, 13,
+    6, 10, 18, 31, 50, 72, 88
+  )
+)
+
+islh_season_plot(seasons, title = "This season is ahead of the last two")
 ```
 
 ## Shares
+
+`islh_share_bars()` turns counts into percentages of each year's total:
 
 ```{r shares, fig.alt="Four stacked bars, 2022 to 2025, each totalling 100%. Confirmed cases grow from 74% to 89% while probable and suspected shrink."}
 cases <- data.frame(
@@ -304,7 +318,8 @@ islh_label_pct(c(0.732, 0.074))
 `islandepi::islh_compare_reference()` gives the comparison behind a callout:
 the two values, their ratio and its interval, and whether the area is higher,
 similar or lower. Island Health is part of BC, so use `nested = TRUE`.
-`islh_stat_callout()` turns one row of it into a tile:
+`islh_stat_callout()` turns one row of that result into a tile. Here the row is
+typed in, so that the example runs without islandepi:
 
 ```{r callout, fig.width=4, fig.height=2.5, fig.alt="A light blue tile reading Island Health, an upward grey arrow, 532.3 per 100,000, and 19% higher than BC (449.1)."}
 comparison <- data.frame(
@@ -318,9 +333,8 @@ comparison <- data.frame(
 islh_stat_callout(comparison, label = "Island Health")
 ```
 
-For a larger callout frame (such as a half-slide tile), raise `base_size`
-and pass `width` in inches so the comparison note uses the full tile width
-instead of wrapping early.
+For a larger tile, raise `base_size`. Also give the tile's `width` in inches,
+so that the text under the number uses the full width.
 
 ## Saving for the deck
 
@@ -336,7 +350,7 @@ for `"phs_callout"`), so tick labels print at about 21 points:
 | `"phs_callout"` | 4 × 2.5 | A number tile |
 
 ```{r save, eval=FALSE}
-plot <- islh_trend_plot(trends[trends$area_level != "LHA", ])
+plot <- islh_trend_plot(subset(trends, area_level != "LHA"))
 islh_save_plot("figures/trend-hsda.png", plot, preset = "phs_wide")
 ```
 
@@ -350,13 +364,15 @@ Small multiples of 14 LHAs need the width of `"phs_wide"`.
 `islh_save_plot()` warns when a figure is saved too narrow for its layout,
 such as 14 panels at `"phs_third"`, and says what width would fit.
 
-`islh_pptx_place()` does the placing for you. It opens no file itself: read
-the PHS template with officer, add a slide, and name the frame to centre the
-figure in.
+`islh_pptx_place()` can put the figure on the slide for you. It works with the
+officer package, which reads and writes PowerPoint files. Open the PHS template
+with `read_pptx()`, add a slide, then name the frame that the figure goes in:
 
 ```{r pptx, eval=FALSE}
-deck <- officer::read_pptx("phs-template.pptx")
-deck <- officer::add_slide(deck, layout = "Title and Content")
+library(officer)
+
+deck <- read_pptx("phs-template.pptx")
+deck <- add_slide(deck, layout = "Title and Content")
 deck <- islh_pptx_place(
   deck,
   "figures/trend-hsda.png",
@@ -366,4 +382,4 @@ deck <- islh_pptx_place(
 print(deck, target = "phs-update.pptx")
 ```
 
-`officer::layout_properties(deck)` lists the frame names in a template.
+`layout_properties(deck)` lists the frame names in a template.
