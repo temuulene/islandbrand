@@ -85,6 +85,10 @@ jobs:
         run: pkgdown::check_pkgdown()
         shell: Rscript {0}
 
+      - name: Check links within the site
+        run: Rscript data-raw/check-site-links.R docs
+        shell: bash
+
       - name: Configure GitHub Pages
         if: github.event_name != 'pull_request'
         uses: actions/configure-pages@v5
