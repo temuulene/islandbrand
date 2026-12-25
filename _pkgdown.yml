@@ -101,6 +101,7 @@ reference:
       - islh_label_rate
       - islh_area_name
       - islh_pptx_place
+      - islh_slide
       - islh_pptx_deck
       - islh_example_trends
 

@@ -1,65 +1,195 @@
 # Layouts islh_pptx_deck() looks for when none is named, best first: the
-# Island Health template's figure layout, then the ones every Office template
-# has.
+# Island Health template's chart layout, whose titles are bold, then the ones
+# every Office template has.
 .islh_deck_layouts <- c(
-  "Minor Title + Chart",
+  "Text + Chart",
   "Title and Content",
   "Title Only"
 )
 
-#' Build a slide deck from a list of figures
+#' Describe one slide of a deck
 #'
-#' Writes a PowerPoint deck with one slide for each figure: the figure's title
-#' becomes the slide's title, and the figure is drawn to fill the space below
-#' it. Nothing is stretched, so text keeps one size across the deck.
+#' Puts together what goes on one slide for [islh_pptx_deck()]: a figure, the
+#' key message as the title, and, beside the figure, number callouts and a
+#' short message. Nothing is drawn until the deck is built, so there are no
+#' sizes or positions to work out.
 #'
-#' Give it the Island Health PowerPoint template, which is not part of this
-#' package. Any other `.potx` or `.pptx` file works too. The deck takes the
-#' template's layouts, colours and fonts. Slides already in the template are
-#' left out, and the template file itself is never changed.
+#' The layout follows from what you give:
 #'
-#' @section Titles:
+#' | You give | The slide shows |
+#' |---|---|
+#' | One figure | The figure across the whole slide |
+#' | One figure with a `callout`, a `message` or both | The figure on the left, and a column on the right with the callout above the message |
+#' | Two figures | The figures side by side |
+#' | Two figures with a `message` | The figures side by side, with the message below them |
+#' | Two figures with a `callout` | The figures side by side, and the column on the right |
 #'
-#' A title set in `labs(title = )`, or in the `title` argument of a function
-#' such as [islh_trend_plot()], moves from the figure to the slide, so it is
-#' not shown twice. Make it the takeaway: "Island Health stays above BC", not
-#' "Rate by year". A title that needs two lines gets them, and the figure is
-#' drawn shorter to make room.
+#' @param figure A plot, or a list of two plots to show side by side. The path
+#'   to a PNG saved with [islh_save_plot()] also works, and is placed at the
+#'   size it was saved.
+#' @param title The slide's title: the key message, such as "Island Health
+#'   stays above BC". Without it, the figure's own title moves to the slide.
+#'   With two figures, give a title here; each figure keeps its own above it.
+#' @param message Optional short message in plain language, beside the figure.
+#'   Say what the title does not, such as why it matters.
+#' @param callout Optional number tile from [islh_stat_callout()], or a list of
+#'   two. It is drawn to fit beside the figure.
+#' @param section Optional name of the section the slide belongs to, written
+#'   small at the bottom right.
+#' @param notes Optional speaker notes. Give several strings for several
+#'   paragraphs, such as a short script and then the data sources.
+#' @param alt Optional alternative text for screen readers, one for each
+#'   figure: say what the figure shows. Without it, the plot's
+#'   `labs(alt = )` is used, and then its title.
 #'
-#' @section Saved figures:
+#' @return A slide to put in the list you give to [islh_pptx_deck()].
 #'
-#' A figure can also be the path to a PNG saved with [islh_save_plot()]. It is
-#' centred at the size it was saved. Use this for a number tile from
-#' [islh_stat_callout()], or for one figure that needs its own size. A saved
-#' figure needs a title in `titles`, and should not have one of its own.
+#' @seealso [islh_pptx_deck()], which has a full example.
+#'
+#' @examples
+#' trends <- islh_example_trends()
+#' both <- subset(trends, area %in% c("Island Health", "British Columbia"))
+#'
+#' islh_slide(
+#'   islh_trend_plot(both),
+#'   title = "Island Health stays above the provincial rate",
+#'   message = "The gap has not closed in ten years.",
+#'   callout = islh_stat_callout(
+#'     534.4,
+#'     reference = 448.4,
+#'     direction = "higher",
+#'     label = "Island Health, 2024",
+#'     reference_label = "BC"
+#'   ),
+#'   section = "Population health overview"
+#' )
+#'
+#' @export
+islh_slide <- function(
+  figure,
+  title = NULL,
+  message = NULL,
+  callout = NULL,
+  section = NULL,
+  notes = NULL,
+  alt = NULL
+) {
+  figures <- .islh_slide_figures(figure)
+  n <- length(figures)
+  for (arg in c("title", "message", "section")) {
+    .islh_check_label(get(arg), arg)
+  }
+
+  title <- .islh_one_string(title)
+  if (is.na(title) && n == 1L) {
+    title <- .islh_plot_title(figures[[1]])
+  }
+  if (is.na(title)) {
+    .islh_abort(c(
+      if (n == 1L) {
+        "The slide has no title."
+      } else {
+        "A slide with two figures needs a {.arg title}."
+      },
+      i = "Give the key message in {.arg title}."
+    ))
+  }
+
+  if (!is.null(notes) && (!is.character(notes) || anyNA(notes))) {
+    .islh_abort("{.arg notes} must be text.")
+  }
+  if (is.null(alt)) {
+    alt <- rep(NA_character_, n)
+  }
+  if (!is.character(alt) || length(alt) != n) {
+    .islh_abort("{.arg alt} must have one string for each figure.")
+  }
+  for (i in which(is.na(alt))) {
+    options <- c(
+      .islh_plot_alt(figures[[i]]),
+      .islh_plot_title(figures[[i]]),
+      title
+    )
+    alt[i] <- options[!is.na(options)][1]
+  }
+
+  message <- .islh_one_string(message)
+  section <- .islh_one_string(section)
+  structure(
+    list(
+      figures = figures,
+      # A title broken over lines for a figure is one line of text on a slide,
+      # which wraps it to its own width.
+      title = trimws(gsub("[[:space:]]+", " ", title)),
+      message = if (!is.na(message)) message,
+      callouts = .islh_slide_callouts(callout),
+      section = if (!is.na(section)) section,
+      notes = notes,
+      alt = alt
+    ),
+    class = "islh_slide"
+  )
+}
+
+#' @export
+print.islh_slide <- function(x, ...) {
+  n <- length(x$figures)
+  n_callouts <- length(x$callouts)
+  cli::cli_text("Slide: {.strong {x$title}}")
+  cli::cli_bullets(c(
+    "*" = "{n} figure{?s}",
+    "*" = if (n_callouts > 0L) "{n_callouts} callout{?s}",
+    "*" = if (!is.null(x$message)) "Message: {x$message}",
+    "*" = if (!is.null(x$section)) "Section: {x$section}",
+    "*" = if (!is.null(x$notes)) "Speaker notes"
+  ))
+  invisible(x)
+}
+
+#' Build a slide deck from figures
+#'
+#' Writes a PowerPoint deck from a list of slides, such as the population
+#' health status update. Each slide has its key message as the title, one or
+#' two figures, and room beside them for number callouts and a short message.
+#' Every figure is drawn at the size of its space, so nothing is stretched and
+#' text keeps one size across the deck.
+#'
+#' Describe each slide with [islh_slide()]. A plot on its own works too, and
+#' becomes a slide with the plot's title.
+#'
+#' Give the function your copy of the Island Health PowerPoint template, which
+#' is not part of this package. Any other `.potx` or `.pptx` file works too.
+#' The deck takes the template's layouts, colours and fonts. Slides already in
+#' the template are left out, and the template file itself is never changed.
+#'
+#' @section Text sizes:
+#'
+#' On a standard 13.33-inch slide, titles are 28 points and a figure's
+#' 13-point text is drawn at about 23 points, or smaller when two figures share
+#' the slide. A larger slide gets larger text to match. A long title gets a
+#' second line, and the figures are drawn shorter to make room.
+#'
+#' Messages use one size across the deck, from 28 points down to 18: the
+#' largest that the longest message allows. A shorter message makes all of them
+#' larger.
+#'
+#' A crowded figure from this package, such as one with a row for each of the
+#' 14 local health areas, gets smaller text so that its labels do not overlap.
+#' A message says so when the text falls below 12 points.
 #'
 #' @param filename Output file, ending in `.pptx`.
-#' @param figures A list of plots, in slide order. An item can also be the path
-#'   to a PNG saved with [islh_save_plot()].
+#' @param slides A list of slides from [islh_slide()], in order. An item can
+#'   also be a plot that has a title.
 #' @param template Path to the PowerPoint template, a `.potx` or `.pptx` file.
-#' @param titles Optional slide titles, one for each figure. Use `NA` to keep
-#'   a plot's own title.
-#' @param alt Optional alternative text for screen readers, one for each
-#'   figure: say what the figure shows. Where it is missing, the plot's
-#'   `labs(alt = )` is used, and then the slide's title.
-#' @param notes Optional speaker notes, one for each figure. Use `NA` for a
-#'   slide with none.
 #' @param deck_title,deck_subtitle Optional text for a title slide at the
 #'   start. With no `deck_title`, the deck starts at the first figure.
 #' @param layout Name of the template layout to use for the figure slides.
-#'   By default, the first of "Minor Title + Chart" (the Island Health
-#'   template), "Title and Content" and "Title Only" that the template has.
+#'   By default, the first of "Text + Chart" (the Island Health template),
+#'   "Title and Content" and "Title Only" that the template has.
 #'   [officer::layout_summary()] lists a template's layouts.
-#' @param frame Optional name of the placeholder to draw the figures in. By
-#'   default they fill the area below the title that the layout sets aside for
-#'   content.
 #' @param text_scale How much larger text, lines and points are drawn than the
 #'   theme sets, for every figure. By default this is 1.75, as in the PHS
-#'   presets of [islh_save_plot()], which draws 13-point text at about 23
-#'   points. A crowded figure from this package, such as one with a row for
-#'   each of the 14 local health areas, gets smaller text so that its labels
-#'   do not overlap, and a message says so.
-#' @param title_size Size of the slide titles in points.
+#'   presets of [islh_save_plot()], or less for a crowded or narrow figure.
 #' @param overwrite Replace `filename` if it exists. The default stops
 #'   instead, because the deck may hold edits made in PowerPoint.
 #'
@@ -78,8 +208,23 @@
 #'   both <- subset(trends, area %in% c("Island Health", "British Columbia"))
 #'   latest <- subset(trends, period == 2024 & area_level != "LHA")
 #'
-#'   figures <- list(
-#'     islh_trend_plot(both, title = "Island Health stays above BC"),
+#'   slides <- list(
+#'     islh_slide(
+#'       islh_trend_plot(both, y_title = "Rate per 100,000"),
+#'       title = "Island Health stays above the provincial rate",
+#'       message = "The gap has not closed in ten years.",
+#'       callout = islh_stat_callout(
+#'         534.4,
+#'         reference = 448.4,
+#'         direction = "higher",
+#'         label = "Island Health, 2024",
+#'         reference_label = "BC",
+#'         unit = "per 100,000"
+#'       ),
+#'       section = "Population health overview",
+#'       notes = c("Rates dipped in 2020 and 2021.", "Source: simulated data."),
+#'       alt = "Two lines, 2015 to 2024. Island Health is above BC every year."
+#'     ),
 #'     islh_bar_compare(latest, title = "Central Island is highest")
 #'   )
 #'
@@ -89,12 +234,8 @@
 #'   path <- tempfile(fileext = ".pptx")
 #'   islh_pptx_deck(
 #'     path,
-#'     figures,
+#'     slides,
 #'     template = template,
-#'     alt = c(
-#'       "Two lines from 2015 to 2024. Island Health is above BC every year.",
-#'       "Bars of 2024 rates. Central Island is highest and BC is lowest."
-#'     ),
 #'     deck_title = "Rates in Island Health"
 #'   )
 #'   unlink(path)
@@ -104,17 +245,12 @@
 #' @export
 islh_pptx_deck <- function(
   filename,
-  figures,
+  slides,
   template,
-  titles = NULL,
-  alt = NULL,
-  notes = NULL,
   deck_title = NULL,
   deck_subtitle = NULL,
   layout = NULL,
-  frame = NULL,
   text_scale = NULL,
-  title_size = 28,
   overwrite = FALSE
 ) {
   .islh_require("officer", "building slide decks")
@@ -122,37 +258,27 @@ islh_pptx_deck <- function(
   .islh_require("ragg", "drawing figures for slides")
 
   # Everything is checked before the first figure is drawn: a deck can take a
-  # while, and a missing title on the last slide should not cost that time.
+  # while, and a mistake on the last slide should not cost that time.
   overwrite <- .islh_check_flag(overwrite, "overwrite")
   .islh_check_deck_files(filename, template, overwrite)
   if (!is.null(text_scale)) {
     text_scale <- .islh_check_text_scale(text_scale)
   }
-  title_size <- .islh_check_size(title_size, "title_size")
   .islh_check_label(deck_title, "deck_title")
   .islh_check_label(deck_subtitle, "deck_subtitle")
   .islh_check_label(layout, "layout")
-  .islh_check_label(frame, "frame")
   if (!is.null(deck_subtitle) && is.null(deck_title)) {
     .islh_abort("{.arg deck_subtitle} needs a {.arg deck_title}.")
   }
-
-  figures <- .islh_deck_figures(figures)
-  n <- length(figures)
-  titles <- .islh_deck_text(titles, "titles", n)
-  alt <- .islh_deck_text(alt, "alt", n)
-  notes <- .islh_deck_text(notes, "notes", n)
-  titles <- .islh_deck_titles(figures, titles)
-  no_alt <- is.na(alt)
-  alt[no_alt] <- vapply(figures[no_alt], .islh_plot_alt, character(1))
-  no_alt <- is.na(alt)
-  alt[no_alt] <- titles[no_alt]
+  slides <- .islh_deck_slides(slides)
 
   deck <- officer::read_pptx(template)
   while (length(deck) > 0L) {
     deck <- officer::remove_slide(deck, 1L)
   }
   spec <- .islh_deck_layout(deck, layout)
+  plans <- .islh_deck_plans(slides, spec)
+
   # The template's own title and author would otherwise show in the deck's
   # file properties.
   deck <- officer::set_doc_properties(
@@ -170,78 +296,20 @@ islh_pptx_deck <- function(
   dir.create(drawn)
   on.exit(unlink(drawn, recursive = TRUE), add = TRUE)
 
-  for (i in seq_len(n)) {
+  for (i in seq_along(slides)) {
     deck <- officer::add_slide(
       deck,
       layout = spec$layout,
       master = spec$master
     )
-    lines <- .islh_deck_lines(titles[i], title_size, spec$title)
-    title_height <- max(
-      spec$title$height,
-      0.1 + lines * .islh_line_height(title_size)
-    )
-    deck <- .islh_deck_put_text(
+    deck <- .islh_deck_fill(
       deck,
-      titles[i],
-      spec$title,
-      size = title_size,
-      height = title_height
+      slides[[i]],
+      plans[[i]],
+      spec,
+      text_scale = text_scale,
+      images = file.path(drawn, paste0("slide-", i))
     )
-    box <- if (is.null(frame)) {
-      spec$content
-    } else {
-      .islh_pptx_frame(deck, frame, spec$layout)
-    }
-    box <- .islh_deck_below(box, spec$title$top + title_height)
-    if (lines > 2L || box$height < 2) {
-      .islh_warn(c(
-        "The title of figure {i} takes {lines} lines, which leaves less room
-         for the figure.",
-        i = "Shorten it: {.val {titles[i]}}"
-      ))
-    }
-    if (box$height < 1) {
-      .islh_abort("The title of figure {i} leaves no room for the figure.")
-    }
-
-    if (is.character(figures[[i]])) {
-      image <- figures[[i]]
-      size <- .islh_png_size(image)
-      if (size$width > box$width * 1.02 || size$height > box$height * 1.02) {
-        have <- paste(
-          .islh_inches(c(size$width, size$height)),
-          collapse = " by "
-        )
-        room <- paste(.islh_inches(c(box$width, box$height)), collapse = " by ")
-        .islh_warn(c(
-          "Figure {i} was saved at {have} inches, larger than the space on the
-           slide ({room}).",
-          i = "It is placed at its own size. Save it with {.arg width} and
-               {.arg height} to fit, or give the plot itself."
-        ))
-      }
-    } else {
-      image <- file.path(drawn, paste0("figure-", i, ".png"))
-      plot <- .islh_drop_title(figures[[i]])
-      scale <- text_scale %||% .islh_deck_scale(plot, box, i)
-      .islh_deck_draw(plot, image, box, scale, i)
-      size <- .islh_png_size(image)
-    }
-    deck <- islh_pptx_place(
-      deck,
-      image,
-      left = box$left + (box$width - size$width) / 2,
-      top = box$top + (box$height - size$height) / 2,
-      alt = alt[i]
-    )
-    if (!is.na(notes[i])) {
-      deck <- officer::set_notes(
-        deck,
-        notes[i],
-        officer::notes_location_type("body")
-      )
-    }
   }
 
   # Written beside the figures first, so a failure cannot leave half a deck
@@ -315,84 +383,124 @@ islh_pptx_deck <- function(
   invisible(TRUE)
 }
 
-# A list of plots and PNG paths. One plot on its own is a list of one: a
-# ggplot is itself a list in ggplot2 3.5, so it is caught before is.list().
-.islh_deck_figures <- function(figures, call = rlang::caller_env()) {
-  if (inherits(figures, "ggplot")) {
-    figures <- list(figures)
-  } else if (is.character(figures)) {
-    figures <- as.list(figures)
+# The deck's slides, with a bare plot turned into a slide. One slide or plot on
+# its own is a list of one: both are lists themselves, so they are caught first.
+.islh_deck_slides <- function(slides, call = rlang::caller_env()) {
+  if (inherits(slides, c("ggplot", "islh_slide"))) {
+    slides <- list(slides)
   }
-  if (!is.list(figures) || is.data.frame(figures) || length(figures) == 0L) {
-    .islh_abort("{.arg figures} must be a list of plots.", call = call)
+  if (!is.list(slides) || is.data.frame(slides) || length(slides) == 0L) {
+    .islh_abort(
+      "{.arg slides} must be a list of slides from {.fn islh_slide}.",
+      call = call
+    )
   }
-  figures <- unname(figures)
-  for (i in seq_along(figures)) {
-    figure <- figures[[i]]
-    if (inherits(figure, "ggplot")) {
-      next
+  lapply(seq_along(slides), function(i) {
+    slide <- slides[[i]]
+    if (inherits(slide, "islh_slide")) {
+      return(slide)
     }
-    if (!is.character(figure) || length(figure) != 1L || is.na(figure)) {
+    if (!inherits(slide, "ggplot")) {
       .islh_abort(
         c(
-          "Figure {i} is not a plot or the path to a PNG.",
-          i = "Give a ggplot, or a file saved with {.fn islh_save_plot}."
+          "Item {i} of {.arg slides} is not a slide.",
+          i = "Make it with {.fn islh_slide}."
         ),
         call = call
       )
     }
-    if (!file.exists(figure)) {
+    tryCatch(
+      islh_slide(slide),
+      error = function(cnd) {
+        .islh_abort(
+          "Item {i} of {.arg slides} cannot be a slide on its own.",
+          call = call,
+          parent = cnd
+        )
+      }
+    )
+  })
+}
+
+# One or two plots or PNG paths, as a list. A ggplot is itself a list in
+# ggplot2 3.5, so it is caught before is.list().
+.islh_slide_figures <- function(figure, call = rlang::caller_env()) {
+  if (inherits(figure, "ggplot") || is.character(figure)) {
+    figure <- if (is.character(figure)) as.list(figure) else list(figure)
+  }
+  if (!is.list(figure) || is.data.frame(figure) || length(figure) == 0L) {
+    .islh_abort(
+      "{.arg figure} must be a plot, or a list of two plots.",
+      call = call
+    )
+  }
+  if (length(figure) > 2L) {
+    .islh_abort(
+      c(
+        "A slide holds at most two figures, not {length(figure)}.",
+        i = "Put the others on slides of their own."
+      ),
+      call = call
+    )
+  }
+  for (one in figure) {
+    if (.islh_is_callout(one)) {
       .islh_abort(
-        "Figure {i}, {.file {figure}}, does not exist.",
+        c(
+          "A callout goes beside a figure, not on a slide of its own.",
+          i = "Give the graph as {.arg figure} and the tile as {.arg callout}."
+        ),
         call = call
       )
     }
-    .islh_png_size(figure, call = call)
+    if (inherits(one, "ggplot")) {
+      next
+    }
+    if (!is.character(one) || length(one) != 1L || is.na(one)) {
+      .islh_abort(
+        c(
+          "{.arg figure} must be a plot or the path to a PNG.",
+          i = "Save the PNG with {.fn islh_save_plot}."
+        ),
+        call = call
+      )
+    }
+    if (!file.exists(one)) {
+      .islh_abort("{.file {one}} does not exist.", call = call)
+    }
+    .islh_png_size(one, call = call)
   }
-  figures
+  unname(figure)
 }
 
-# One string for each figure, with NA where there is none.
-.islh_deck_text <- function(x, arg, n, call = rlang::caller_env()) {
-  if (is.null(x)) {
-    return(rep(NA_character_, n))
+.islh_slide_callouts <- function(callout, call = rlang::caller_env()) {
+  if (is.null(callout)) {
+    return(list())
   }
-  if (is.logical(x) && all(is.na(x))) {
-    x <- as.character(x)
+  if (inherits(callout, "ggplot")) {
+    callout <- list(callout)
   }
-  if (!is.character(x) || length(x) != n) {
+  if (
+    !is.list(callout) ||
+      !all(vapply(callout, .islh_is_callout, logical(1)))
+  ) {
     .islh_abort(
-      c(
-        "{.arg {arg}} must have one string for each figure.",
-        x = "There {cli::qty(n)}{?is/are} {n} figure{?s} and {length(x)}
-             {.arg {arg}}.",
-        i = "Use {.code NA} for a figure with none."
-      ),
+      "{.arg callout} must be a tile from {.fn islh_stat_callout}, or a list
+       of them.",
       call = call
     )
   }
-  x <- unname(x)
-  x[!is.na(x) & !nzchar(trimws(x))] <- NA_character_
-  x
-}
-
-.islh_deck_titles <- function(figures, titles, call = rlang::caller_env()) {
-  own <- is.na(titles)
-  titles[own] <- vapply(figures[own], .islh_plot_title, character(1))
-  missing <- as.character(which(is.na(titles)))
-  if (length(missing) > 0L) {
+  if (length(callout) > 2L) {
     .islh_abort(
-      c(
-        "{cli::qty(missing)}Figure{?s} {missing} {?has/have} no title.",
-        i = "Every slide needs one. Set it in the plot, or in
-             {.arg titles}."
-      ),
+      "A slide has room for two callouts, not {length(callout)}.",
       call = call
     )
   }
-  # A title broken over lines for a figure is one line of text on a slide,
-  # which wraps it to its own width.
-  trimws(gsub("[[:space:]]+", " ", titles))
+  unname(callout)
+}
+
+.islh_is_callout <- function(x) {
+  inherits(x, "ggplot") && isTRUE(attr(x, "islh_callout", exact = TRUE))
 }
 
 # Reading and drawing plots ----------------------------------------------------
@@ -433,38 +541,51 @@ islh_pptx_deck <- function(
   plot + ggplot2::labs(title = NULL)
 }
 
-# How much larger to draw a figure's text: 1.75 times, or less where the
-# figure recorded that it needs more room than that leaves.
-.islh_deck_scale <- function(plot, box, i) {
-  usual <- .islh_save_presets$phs_wide[["text_scale"]]
-  height <- .islh_height_needed(plot)
-  width <- attr(plot, "islh_layout_width", exact = TRUE)
-  fits <- min(
-    usual,
-    if (is.numeric(height)) box$height * 72 / height,
-    # The recorded width is roomy: nine tenths of it still reads well.
-    if (is.numeric(width)) box$width * 72 / (0.9 * width)
+# How much larger to draw a slide's figures: the usual size, or less where a
+# figure recorded that it needs more room than that leaves. Two figures share
+# one size.
+.islh_deck_scale <- function(plots, boxes, grow, title) {
+  usual <- .islh_save_presets$phs_wide[["text_scale"]] * grow
+  # Two figures side by side are narrow, so their text shrinks with them.
+  widths <- vapply(boxes, function(box) box$width, numeric(1))
+  usual <- min(usual, usual * widths / (6.5 * grow))
+  fits <- vapply(
+    seq_along(plots),
+    function(i) {
+      height <- .islh_height_needed(plots[[i]])
+      width <- attr(plots[[i]], "islh_layout_width", exact = TRUE)
+      min(
+        usual,
+        if (is.numeric(height)) boxes[[i]]$height * 72 / height,
+        # The recorded width is roomy: nine tenths of it still reads well.
+        if (is.numeric(width)) boxes[[i]]$width * 72 / (0.9 * width)
+      )
+    },
+    numeric(1)
   )
   # Rounded down, and never so small that nobody can read it.
-  fits <- max(floor(fits * 100) / 100, 0.75)
-  if (fits < 0.9 * usual) {
-    share <- round(100 * fits / usual)
+  fits <- max(floor(min(fits, usual) * 100) / 100, 0.75)
+  # Judged as on a standard slide: under 12 points is hard to read from the
+  # back of a room.
+  if (13 * fits / grow < 12) {
+    points <- round(13 * fits)
     .islh_inform(c(
-      i = "Figure {i} is crowded, so its text is drawn at {share}% of the size
-           used on the other slides."
+      i = "The figure on slide {.val {title}} has little room, so its text is
+           drawn at about {points} points. Show fewer areas, or give the figure the
+           whole slide, for larger text."
     ))
   }
   fits
 }
 
 # Draws one plot at the size of its space. In a deck of many figures a warning
-# or error is little use without the figure it came from, so both name it.
+# or error is little use without the slide it came from, so both name it.
 .islh_deck_draw <- function(
   plot,
   path,
   box,
   text_scale,
-  i,
+  title,
   call = rlang::caller_env()
 ) {
   withCallingHandlers(
@@ -478,11 +599,18 @@ islh_pptx_deck <- function(
     ),
     warning = function(cnd) {
       message <- conditionMessage(cnd)
-      .islh_warn(c("Drawing figure {i} gave a warning.", "!" = "{message}"))
+      .islh_warn(c(
+        "Drawing slide {.val {title}} gave a warning.",
+        "!" = "{message}"
+      ))
       rlang::cnd_muffle(cnd)
     },
     error = function(cnd) {
-      .islh_abort("Figure {i} could not be drawn.", call = call, parent = cnd)
+      .islh_abort(
+        "The figure on slide {.val {title}} could not be drawn.",
+        call = call,
+        parent = cnd
+      )
     }
   )
 }
@@ -564,7 +692,18 @@ islh_pptx_deck <- function(
       height = officer::slide_size(x)$height - 0.6 - top
     )
   }
-  list(layout = layout, master = master, title = title, content = content)
+  size <- officer::slide_size(x)
+  list(
+    layout = layout,
+    master = master,
+    title = title,
+    content = content,
+    height = size$height,
+    # Sizes are chosen for a standard 13.33-inch slide. A larger one, such as
+    # the 20-inch PHS canvas, is shown on the same screen, so everything on it
+    # grows to match.
+    grow = max(1, size$width / (40 / 3))
+  )
 }
 
 # Whether a layout's title is in capitals and how far its letters are spaced,
@@ -606,6 +745,310 @@ islh_pptx_deck <- function(
   box
 }
 
+# Where everything goes on each slide, worked out before anything is drawn so
+# that messages can share one size.
+.islh_deck_plans <- function(slides, spec, call = rlang::caller_env()) {
+  plans <- lapply(slides, .islh_deck_plan, spec = spec, call = call)
+  sizes <- vapply(
+    plans,
+    function(plan) if (is.null(plan$message)) NA_real_ else plan$message$size,
+    numeric(1)
+  )
+  if (all(is.na(sizes))) {
+    return(plans)
+  }
+  size <- min(sizes, na.rm = TRUE)
+  lapply(seq_along(slides), function(i) {
+    if (is.na(sizes[i])) {
+      return(plans[[i]])
+    }
+    .islh_deck_plan(slides[[i]], spec, message_size = size, call = call)
+  })
+}
+
+.islh_deck_plan <- function(
+  slide,
+  spec,
+  message_size = NULL,
+  call = rlang::caller_env()
+) {
+  grow <- spec$grow
+  gap <- 0.35 * grow
+  name <- slide$title
+
+  title_size <- 28 * grow
+  lines <- .islh_deck_lines(slide$title, title_size, spec$title)
+  title <- spec$title
+  title$height <- max(
+    title$height,
+    0.1 + lines * .islh_line_height(title_size)
+  )
+  if (lines > 2L) {
+    .islh_warn(c(
+      "The title of slide {.val {name}} takes {lines} lines, which leaves less
+       room for the figure.",
+      i = "Shorten it to one or two."
+    ))
+  }
+
+  area <- .islh_deck_below(spec$content, title$top + title$height)
+  if (!is.null(slide$section)) {
+    # The section's name sits under the content, near the bottom edge.
+    area$height <- min(area$height, spec$height - 0.7 * grow - area$top)
+  }
+  if (area$height < 2 * grow) {
+    .islh_abort(
+      c(
+        "The title of slide {.val {name}} leaves no room for the figure.",
+        i = "Shorten the title, or choose another {.arg layout}."
+      ),
+      call = call
+    )
+  }
+
+  n <- length(slide$figures)
+  n_callouts <- length(slide$callouts)
+  has_message <- !is.null(slide$message)
+  message <- NULL
+  tiles <- list()
+
+  if (n_callouts > 0L || (has_message && n == 1L)) {
+    # A column on the right, narrower beside two figures.
+    column <- area
+    column$width <- (if (n == 1L) 0.3 else 0.25) * area$width
+    column$left <- area$left + area$width - column$width
+    area$width <- area$width - column$width - gap
+
+    # A tile keeps the shape of the "phs_callout" preset. Two tiles that do
+    # not fit are drawn smaller.
+    shape <- .islh_save_presets$phs_callout
+    ratio <- shape[["height"]] / shape[["width"]]
+    below <- if (has_message) 1.6 * grow + gap else 0
+    room <- column$height - below - (n_callouts - 1L) * gap / 2
+    width <- min(column$width, room / max(n_callouts, 1L) / ratio)
+    tiles <- lapply(seq_len(n_callouts), function(i) {
+      list(
+        left = column$left,
+        top = column$top + (i - 1L) * (width * ratio + gap / 2),
+        width = width,
+        height = width * ratio
+      )
+    })
+    used <- if (n_callouts > 0L) {
+      last <- tiles[[n_callouts]]
+      last$top + last$height - column$top
+    } else {
+      0
+    }
+    if (has_message) {
+      message <- column
+      message$top <- column$top + used + if (used > 0) gap else 0
+      message$height <- column$height - (message$top - column$top)
+    }
+  } else if (has_message) {
+    # Two figures leave no column, so the message runs below them: two lines
+    # at most.
+    message <- area
+    message$height <- 2 * .islh_line_height(22 * grow)
+    message$top <- area$top + area$height - message$height
+    area$height <- area$height - message$height - gap / 2
+  }
+
+  if (has_message) {
+    message <- .islh_deck_fit(slide$message, message, message_size, grow, name)
+    if (n_callouts == 0L && n == 1L) {
+      # A message on its own sits halfway down the figure.
+      message$top <- message$top + (message$height - message$needs) / 2
+    }
+    message$height <- message$needs
+  }
+
+  each <- (area$width - (n - 1L) * gap) / n
+  figures <- lapply(seq_len(n), function(i) {
+    box <- area
+    box$width <- each
+    box$left <- area$left + (i - 1L) * (each + gap)
+    box
+  })
+  # Side by side, each figure's own title is written above it, where it can
+  # run to a second line. Both figures then start at the same height.
+  headings <- if (n > 1L) vapply(slide$figures, .islh_plot_title, "")
+  heading_size <- 18 * grow
+  if (!all(is.na(headings))) {
+    lines <- vapply(
+      headings[!is.na(headings)],
+      .islh_deck_lines,
+      integer(1),
+      size = heading_size,
+      title = list(width = each, caps = FALSE, spacing = 0),
+      inset = 0
+    )
+    height <- max(lines) * .islh_line_height(heading_size)
+    for (i in seq_len(n)) {
+      figures[[i]]$heading <- list(
+        left = figures[[i]]$left,
+        top = area$top,
+        width = each,
+        height = height
+      )
+      figures[[i]]$top <- area$top + height + gap / 4
+      figures[[i]]$height <- area$height - height - gap / 4
+    }
+  }
+  list(
+    title = title,
+    title_size = title_size,
+    headings = headings,
+    heading_size = heading_size,
+    figures = figures,
+    tiles = tiles,
+    message = message
+  )
+}
+
+# The largest size from 28 points down to 18 at which a message fits its box.
+.islh_deck_fit <- function(text, box, size, grow, name) {
+  height <- function(size) {
+    lines <- .islh_deck_lines(text, size, c(box, caps = FALSE, spacing = 0), 0)
+    lines * .islh_line_height(size)
+  }
+  if (is.null(size)) {
+    sizes <- seq(28, 18, by = -1) * grow
+    fits <- vapply(sizes, height, numeric(1)) <= box$height + 0.01
+    if (!any(fits)) {
+      .islh_warn(c(
+        "The message on slide {.val {name}} is too long for its space.",
+        i = "Shorten it, or move the detail to {.arg notes}."
+      ))
+    }
+    size <- if (any(fits)) sizes[fits][1] else 18 * grow
+  }
+  box$size <- size
+  box$needs <- height(size)
+  box
+}
+
+# Puts everything on the current slide. Screen readers follow this order.
+.islh_deck_fill <- function(
+  x,
+  slide,
+  plan,
+  spec,
+  text_scale,
+  images,
+  call = rlang::caller_env()
+) {
+  name <- slide$title
+  x <- .islh_deck_put_text(x, name, plan$title, size = plan$title_size)
+
+  figures <- slide$figures
+  is_plot <- !vapply(figures, is.character, logical(1))
+  # The slide says each figure's title in real text instead.
+  figures[is_plot] <- lapply(figures[is_plot], .islh_drop_title)
+  if (is.null(text_scale) && any(is_plot)) {
+    text_scale <- .islh_deck_scale(
+      figures[is_plot],
+      plan$figures[is_plot],
+      grow = spec$grow,
+      title = name
+    )
+  }
+  for (i in seq_along(figures)) {
+    box <- plan$figures[[i]]
+    if (!is.null(plan$headings) && !is.na(plan$headings[i])) {
+      x <- .islh_deck_put_text(
+        x,
+        plan$headings[i],
+        c(box$heading, label = paste("Figure title", i)),
+        size = plan$heading_size,
+        colour = islh_hex("blue", 20),
+        bold = TRUE
+      )
+    }
+    if (is_plot[i]) {
+      image <- paste0(images, "-figure-", i, ".png")
+      .islh_deck_draw(figures[[i]], image, box, text_scale, name, call = call)
+    } else {
+      image <- figures[[i]]
+    }
+    size <- .islh_png_size(image)
+    if (size$width > box$width * 1.02 || size$height > box$height * 1.02) {
+      have <- paste(.islh_inches(c(size$width, size$height)), collapse = " by ")
+      room <- paste(.islh_inches(c(box$width, box$height)), collapse = " by ")
+      .islh_warn(c(
+        "The figure on slide {.val {name}} was saved at {have} inches, larger
+         than its space ({room}).",
+        i = "It is placed at its own size. Give the plot itself, or save it
+             with {.arg width} and {.arg height} to fit."
+      ))
+    }
+    x <- islh_pptx_place(
+      x,
+      image,
+      left = box$left + (box$width - size$width) / 2,
+      top = box$top + (box$height - size$height) / 2,
+      alt = slide$alt[i]
+    )
+  }
+
+  shape <- .islh_save_presets$phs_callout
+  for (i in seq_along(slide$callouts)) {
+    box <- plan$tiles[[i]]
+    image <- paste0(images, "-callout-", i, ".png")
+    tile <- slide$callouts[[i]]
+    .islh_deck_draw(
+      tile,
+      image,
+      box,
+      # The text a tile holds at its preset size, scaled with the tile.
+      text_scale = shape[["text_scale"]] * box$width / shape[["width"]],
+      title = name,
+      call = call
+    )
+    x <- islh_pptx_place(
+      x,
+      image,
+      left = box$left,
+      top = box$top,
+      alt = .islh_plot_alt(tile)
+    )
+  }
+
+  if (!is.null(slide$message)) {
+    x <- .islh_deck_put_text(
+      x,
+      slide$message,
+      c(plan$message, label = "Message"),
+      size = plan$message$size,
+      colour = islh_hex("grey", 15)
+    )
+  }
+  if (!is.null(slide$section)) {
+    x <- .islh_deck_put_text(
+      x,
+      slide$section,
+      list(
+        left = spec$content$left,
+        top = spec$height - 0.6 * spec$grow,
+        width = spec$content$width,
+        height = .islh_line_height(14 * spec$grow),
+        label = "Section"
+      ),
+      size = 14 * spec$grow,
+      colour = islh_hex("grey", 30),
+      align = "r"
+    )
+  }
+  if (!is.null(slide$notes)) {
+    x <- officer::set_notes(
+      x,
+      slide$notes,
+      officer::notes_location_type("body")
+    )
+  }
+  x
+}
+
 # Writing text ----------------------------------------------------------------
 
 # One line of BC Sans in inches.
@@ -615,7 +1058,7 @@ islh_pptx_deck <- function(
 
 # How many lines a title wraps to in its placeholder. Measured as bold, the
 # widest it can be, so a title is given too much room rather than too little.
-.islh_deck_lines <- function(text, size, title) {
+.islh_deck_lines <- function(text, size, title, inset = 0.2) {
   if (title$caps) {
     text <- toupper(text)
   }
@@ -624,7 +1067,7 @@ islh_pptx_deck <- function(
   }
   words <- strsplit(text, " ", fixed = TRUE)[[1]]
   # PowerPoint insets text by a tenth of an inch on each side.
-  room <- (title$width - 0.2) * 72
+  room <- (title$width - inset) * 72
   lines <- 1L
   line <- words[1]
   for (word in words[-1]) {
@@ -639,16 +1082,18 @@ islh_pptx_deck <- function(
   lines
 }
 
-# Fills a placeholder of the current slide. officer sets a text size only
-# together with a colour, and then turns the layout's capitals off, so the
-# shape is written here. Everything but the size and height comes from the
-# layout.
+# Writes text on the current slide: into a placeholder of its layout, whose
+# look it keeps, or, when `box` names none, into a plain text box of the given
+# colour. officer sets a text size only together with a colour, and then turns
+# the layout's capitals off, so the shape is written here.
 .islh_deck_put_text <- function(
   x,
   text,
   box,
   size = NULL,
-  height = box$height
+  colour = NULL,
+  align = "l",
+  bold = FALSE
 ) {
   escape <- function(x) {
     x <- gsub("&", "&amp;", x, fixed = TRUE)
@@ -659,7 +1104,7 @@ islh_pptx_deck <- function(
   emu <- function(inches) {
     format(round(inches * 914400), scientific = FALSE, trim = TRUE)
   }
-  sz <- if (is.null(size)) "" else sprintf(' sz="%d"', round(size * 100))
+  in_layout <- !is.null(box$ph)
   schema <- "http://schemas.openxmlformats.org/"
   shape <- paste0(
     '<p:sp xmlns:a="',
@@ -670,7 +1115,13 @@ islh_pptx_deck <- function(
     schema,
     'presentationml/2006/main"><p:nvSpPr><p:cNvPr id="0" name="',
     escape(box$label),
-    '"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr>',
+    '"/>',
+    if (in_layout) {
+      '<p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr>'
+    } else {
+      '<p:cNvSpPr txBox="1"/>'
+    },
+    "<p:nvPr>",
     box$ph,
     '</p:nvPr></p:nvSpPr><p:spPr><a:xfrm><a:off x="',
     emu(box$left),
@@ -679,11 +1130,28 @@ islh_pptx_deck <- function(
     '"/><a:ext cx="',
     emu(box$width),
     '" cy="',
-    emu(height),
-    '"/></a:xfrm></p:spPr><p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r>',
-    '<a:rPr lang="en-CA"',
-    sz,
-    "/><a:t>",
+    emu(box$height),
+    '"/></a:xfrm>',
+    if (!in_layout) '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>',
+    "</p:spPr><p:txBody>",
+    if (in_layout) {
+      "<a:bodyPr/>"
+    } else {
+      '<a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" bIns="0"/>'
+    },
+    "<a:lstStyle/><a:p>",
+    if (!in_layout) sprintf('<a:pPr algn="%s"/>', align),
+    '<a:r><a:rPr lang="en-CA"',
+    if (!is.null(size)) sprintf(' sz="%d"', round(size * 100)),
+    if (bold) ' b="1"',
+    ">",
+    if (!is.null(colour)) {
+      sprintf(
+        '<a:solidFill><a:srgbClr val="%s"/></a:solidFill>',
+        sub("#", "", colour, fixed = TRUE)
+      )
+    },
+    "</a:rPr><a:t>",
     escape(text),
     "</a:t></a:r></a:p></p:txBody></p:sp>"
   )
@@ -694,7 +1162,7 @@ islh_pptx_deck <- function(
       left = box$left,
       top = box$top,
       width = box$width,
-      height = height,
+      height = box$height,
       newlabel = box$label
     )
   )

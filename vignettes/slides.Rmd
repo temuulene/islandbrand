@@ -380,52 +380,105 @@ islh_save_plot(
 
 ## Building a whole deck
 
-`islh_pptx_deck()` makes the slides for you. Give it a list of figures and
-your copy of the Island Health PowerPoint template. Each figure gets its own
-slide, and the figure's title becomes the slide's title. You do not need to
-save the figures first.
+The slides of the PHS update share one format:
 
-```{r deck, eval=FALSE}
+- The title is the key message, in plain words.
+- One figure fills the left of the slide, or two at most sit side by side.
+- A number tile beside the figure points out the main result or difference.
+- One short message says what the title does not.
+- The section's name is small, at the bottom right.
+- Speaker notes hold a short script, then the data sources and cautions.
+
+Describe each slide with `islh_slide()`, and `islh_pptx_deck()` builds the
+deck from your copy of the Island Health PowerPoint template. You do not need
+to save the figures or work out any positions.
+
+First, make the figures and a number tile:
+
+```{r deck-figures, eval=FALSE}
+both <- subset(trends, area %in% c("Island Health", "British Columbia"))
 hsda <- subset(trends, area_level != "LHA")
 latest <- subset(hsda, period == 2024)
 
-figures <- list(
-  islh_trend_plot(hsda, title = "Central Island has the highest rate"),
-  islh_bar_compare(latest, title = "Central and North Island lead in 2024"),
-  islh_trend_plot(
-    lha,
-    layout = "dumbbell",
-    title = "Rates rose in every local health area"
+island <- latest$value[latest$area == "Island Health"]
+bc <- latest$value[latest$area == "British Columbia"]
+
+island_tile <- islh_stat_callout(
+  island,
+  reference = bc,
+  direction = "higher",
+  label = "Island Health, 2024",
+  reference_label = "BC",
+  unit = "per 100,000"
+)
+```
+
+Then list the slides in order, and build the deck:
+
+```{r deck, eval=FALSE}
+slides <- list(
+  islh_slide(
+    islh_trend_plot(both, y_title = "Rate per 100,000"),
+    title = "Island Health stays above the provincial rate",
+    message = "The gap has not closed in ten years.",
+    callout = island_tile,
+    section = "Population health overview",
+    notes = c(
+      "Rates dipped in 2020 and 2021, then rose past their earlier level.",
+      "Source: simulated data."
+    ),
+    alt = "Two lines, 2015 to 2024. Island Health is above BC every year."
+  ),
+  islh_slide(
+    list(
+      islh_trend_plot(hsda, title = "Rate per 100,000 by region"),
+      islh_bar_compare(latest, title = "Rate per 100,000, 2024")
+    ),
+    title = "Rates are highest in Central Island",
+    message = "South Island is the only region close to the provincial rate.",
+    section = "Population health overview"
+  ),
+  islh_slide(
+    islh_trend_plot(lha, layout = "dumbbell"),
+    title = "Rates rose in every local health area",
+    section = "Local health areas"
   )
 )
 
 islh_pptx_deck(
   "rates-update.pptx",
-  figures,
+  slides,
   template = "island-health-template.potx",
-  alt = c(
-    "Five lines from 2015 to 2024. Central Island is highest at 580.5.",
-    "Bars of 2024 rates. Central Island is highest and BC is lowest.",
-    "First and latest rate for 14 areas. Every area rose."
-  ),
-  notes = c("All rates are per 100,000.", NA, NA),
   deck_title = "Rates in Island Health",
   deck_subtitle = "2015 to 2024"
 )
 ```
 
+What you give a slide decides how it is laid out:
+
+| You give | The slide shows |
+|---|---|
+| One figure | The figure across the whole slide |
+| One figure with a `callout`, a `message` or both | The figure on the left, with the tile and the message on the right |
+| Two figures | The figures side by side, each with its own title above it |
+| Two figures with a `message` | The same, with the message below them |
+| Two figures with a `callout` | The same, with the tile on the right |
+
 A few things to know:
 
+- **Numbers** in a tile should come from your data, as they do here, so that
+  the tile always agrees with the figure. For two tiles, give `callout` a
+  list.
 - **Alternative text** in `alt` is read aloud by screen readers. Say what the
-  figure shows. Without it, the slide's title is used.
-- **Speaker notes** go in `notes`. Use `NA` for a slide with none.
-- **Text size** is the same on every slide, except for a crowded figure such
-  as the 14 local health areas. Its text is drawn smaller so that the labels
-  do not overlap, and a message tells you.
-- **Titles** in the Island Health template's figure layout are in capitals.
-  For bold titles in ordinary letters, add `layout = "Text + Chart"`.
-- **Saved figures** work too. Put the path to a PNG in the list, such as a
-  number tile, and give its title in `titles`.
+  figure shows. Without it, the figure's title or the slide's title is used.
+  Tiles describe themselves.
+- **Text size** is set for you. A crowded figure gets smaller text so that its
+  labels do not overlap, and a message tells you when that text is small
+  enough to be hard to read. Two figures also have smaller text than one.
+- **Messages** all use the size that the longest one needs. If they look
+  small, shorten the longest.
+- **Titles and messages** are ordinary text, so you can edit them in
+  PowerPoint. Figures and tiles are pictures: change those in R.
 - **Your edits are safe.** The function stops if the file already exists. Add
   `overwrite = TRUE` to build it again, which replaces any changes you made in
   PowerPoint.

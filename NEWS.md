@@ -1,9 +1,15 @@
 # islandbrand (development version)
 
-* New `islh_pptx_deck()` builds a slide deck from a list of figures. Each
-  figure gets a slide of your PowerPoint template, with its title moved onto
-  the slide, alternative text and speaker notes. The figure is drawn to fit
-  the space on the slide, so nothing is stretched.
+* New `islh_pptx_deck()` and `islh_slide()` build a slide deck in the format of
+  the population health status (PHS) update. Each slide has its key message as
+  the title, one or two figures, and number callouts and a short message beside
+  them. Slides can also have a section name, alternative text and speaker
+  notes. Every figure is drawn to fit its space in your PowerPoint template, so
+  nothing is stretched.
+* `islh_stat_callout()` writes alternative text for its tile, which the deck
+  passes on to screen readers.
+* `islh_bar_compare()` no longer cuts off the longest bar's label on a narrow
+  figure.
 * `islh_save_plot()` warns when a crowded figure is saved too short, and says
   what text size or height would fit. The row layouts of `islh_trend_plot()`
   with all 14 local health areas printed names over each other at the PHS

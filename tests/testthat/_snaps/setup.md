@@ -22,18 +22,18 @@
       [33] "islh_reference_docx"       "islh_reset"               
       [35] "islh_save_plot"            "islh_season_plot"         
       [37] "islh_setup"                "islh_share_bars"          
-      [39] "islh_stat_callout"         "islh_trend_plot"          
-      [41] "islh_update_project"       "islh_use_brand"           
-      [43] "islh_use_quarto"           "islh_version"             
-      [45] "scale_color_islh"          "scale_color_islh_area"    
-      [47] "scale_color_islh_ordinal"  "scale_color_islh_signal"  
-      [49] "scale_colour_islh"         "scale_colour_islh_area"   
-      [51] "scale_colour_islh_ordinal" "scale_colour_islh_signal" 
-      [53] "scale_fill_islh"           "scale_fill_islh_area"     
-      [55] "scale_fill_islh_b"         "scale_fill_islh_ordinal"  
-      [57] "scale_fill_islh_signal"    "scale_y_islh_count"       
-      [59] "theme_islh"                "theme_islh_map"           
-      [61] "with_islh"                
+      [39] "islh_slide"                "islh_stat_callout"        
+      [41] "islh_trend_plot"           "islh_update_project"      
+      [43] "islh_use_brand"            "islh_use_quarto"          
+      [45] "islh_version"              "scale_color_islh"         
+      [47] "scale_color_islh_area"     "scale_color_islh_ordinal" 
+      [49] "scale_color_islh_signal"   "scale_colour_islh"        
+      [51] "scale_colour_islh_area"    "scale_colour_islh_ordinal"
+      [53] "scale_colour_islh_signal"  "scale_fill_islh"          
+      [55] "scale_fill_islh_area"      "scale_fill_islh_b"        
+      [57] "scale_fill_islh_ordinal"   "scale_fill_islh_signal"   
+      [59] "scale_y_islh_count"        "theme_islh"               
+      [61] "theme_islh_map"            "with_islh"                
 
 # islh_help prints a grouped quick reference
 
@@ -103,7 +103,8 @@
         islh_save_plot("f.png", preset = "phs_wide")   PHS deck: also phs_half,
                                       phs_third and phs_callout
         islh_pptx_place(deck, "f.png", frame = "Content Placeholder 2")
-        islh_pptx_deck("deck.pptx", figures, template)   one slide per figure
+        islh_slide(plot, title = "Key message", callout = tile)   then
+        islh_pptx_deck("deck.pptx", slides, template)   builds the whole deck
       
       STARTING A REPORT
         islh_create_report("my-report", format = "docx")

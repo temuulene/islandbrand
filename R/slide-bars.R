@@ -236,7 +236,14 @@ islh_bar_compare <- function(
     ) +
     theme_islh(base_size = base_size, grid = if (horizontal) "x" else "y")
   if (horizontal) {
-    plot <- plot + ggplot2::coord_flip(clip = "off")
+    # The space past the longest bar shrinks with the figure, but its label
+    # does not. Room at the edge keeps the label whole on a narrow figure.
+    label_width <- max(.islh_text_width_pt(unique(df$.label), label_pt))
+    plot <- plot +
+      ggplot2::coord_flip(clip = "off") +
+      ggplot2::theme(
+        plot.margin = ggplot2::margin(6, max(10, 0.7 * label_width), 6, 6)
+      )
   } else {
     plot <- plot + ggplot2::coord_cartesian(clip = "off")
   }

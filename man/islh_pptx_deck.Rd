@@ -2,62 +2,38 @@
 % Please edit documentation in R/pptx-deck.R
 \name{islh_pptx_deck}
 \alias{islh_pptx_deck}
-\title{Build a slide deck from a list of figures}
+\title{Build a slide deck from figures}
 \usage{
 islh_pptx_deck(
   filename,
-  figures,
+  slides,
   template,
-  titles = NULL,
-  alt = NULL,
-  notes = NULL,
   deck_title = NULL,
   deck_subtitle = NULL,
   layout = NULL,
-  frame = NULL,
   text_scale = NULL,
-  title_size = 28,
   overwrite = FALSE
 )
 }
 \arguments{
 \item{filename}{Output file, ending in \code{.pptx}.}
 
-\item{figures}{A list of plots, in slide order. An item can also be the path
-to a PNG saved with \code{\link[=islh_save_plot]{islh_save_plot()}}.}
+\item{slides}{A list of slides from \code{\link[=islh_slide]{islh_slide()}}, in order. An item can
+also be a plot that has a title.}
 
 \item{template}{Path to the PowerPoint template, a \code{.potx} or \code{.pptx} file.}
-
-\item{titles}{Optional slide titles, one for each figure. Use \code{NA} to keep
-a plot's own title.}
-
-\item{alt}{Optional alternative text for screen readers, one for each
-figure: say what the figure shows. Where it is missing, the plot's
-\code{labs(alt = )} is used, and then the slide's title.}
-
-\item{notes}{Optional speaker notes, one for each figure. Use \code{NA} for a
-slide with none.}
 
 \item{deck_title, deck_subtitle}{Optional text for a title slide at the
 start. With no \code{deck_title}, the deck starts at the first figure.}
 
 \item{layout}{Name of the template layout to use for the figure slides.
-By default, the first of "Minor Title + Chart" (the Island Health
-template), "Title and Content" and "Title Only" that the template has.
+By default, the first of "Text + Chart" (the Island Health template),
+"Title and Content" and "Title Only" that the template has.
 \code{\link[officer:layout_summary]{officer::layout_summary()}} lists a template's layouts.}
-
-\item{frame}{Optional name of the placeholder to draw the figures in. By
-default they fill the area below the title that the layout sets aside for
-content.}
 
 \item{text_scale}{How much larger text, lines and points are drawn than the
 theme sets, for every figure. By default this is 1.75, as in the PHS
-presets of \code{\link[=islh_save_plot]{islh_save_plot()}}, which draws 13-point text at about 23
-points. A crowded figure from this package, such as one with a row for
-each of the 14 local health areas, gets smaller text so that its labels
-do not overlap, and a message says so.}
-
-\item{title_size}{Size of the slide titles in points.}
+presets of \code{\link[=islh_save_plot]{islh_save_plot()}}, or less for a crowded or narrow figure.}
 
 \item{overwrite}{Replace \code{filename} if it exists. The default stops
 instead, because the deck may hold edits made in PowerPoint.}
@@ -66,33 +42,36 @@ instead, because the deck may hold edits made in PowerPoint.}
 \code{filename}, invisibly.
 }
 \description{
-Writes a PowerPoint deck with one slide for each figure: the figure's title
-becomes the slide's title, and the figure is drawn to fill the space below
-it. Nothing is stretched, so text keeps one size across the deck.
+Writes a PowerPoint deck from a list of slides, such as the population
+health status update. Each slide has its key message as the title, one or
+two figures, and room beside them for number callouts and a short message.
+Every figure is drawn at the size of its space, so nothing is stretched and
+text keeps one size across the deck.
 }
 \details{
-Give it the Island Health PowerPoint template, which is not part of this
-package. Any other \code{.potx} or \code{.pptx} file works too. The deck takes the
-template's layouts, colours and fonts. Slides already in the template are
-left out, and the template file itself is never changed.
+Describe each slide with \code{\link[=islh_slide]{islh_slide()}}. A plot on its own works too, and
+becomes a slide with the plot's title.
+
+Give the function your copy of the Island Health PowerPoint template, which
+is not part of this package. Any other \code{.potx} or \code{.pptx} file works too.
+The deck takes the template's layouts, colours and fonts. Slides already in
+the template are left out, and the template file itself is never changed.
 }
-\section{Titles}{
+\section{Text sizes}{
 
 
-A title set in \code{labs(title = )}, or in the \code{title} argument of a function
-such as \code{\link[=islh_trend_plot]{islh_trend_plot()}}, moves from the figure to the slide, so it is
-not shown twice. Make it the takeaway: "Island Health stays above BC", not
-"Rate by year". A title that needs two lines gets them, and the figure is
-drawn shorter to make room.
-}
+On a standard 13.33-inch slide, titles are 28 points and a figure's
+13-point text is drawn at about 23 points, or smaller when two figures share
+the slide. A larger slide gets larger text to match. A long title gets a
+second line, and the figures are drawn shorter to make room.
 
-\section{Saved figures}{
+Messages use one size across the deck, from 28 points down to 18: the
+largest that the longest message allows. A shorter message makes all of them
+larger.
 
-
-A figure can also be the path to a PNG saved with \code{\link[=islh_save_plot]{islh_save_plot()}}. It is
-centred at the size it was saved. Use this for a number tile from
-\code{\link[=islh_stat_callout]{islh_stat_callout()}}, or for one figure that needs its own size. A saved
-figure needs a title in \code{titles}, and should not have one of its own.
+A crowded figure from this package, such as one with a row for each of the
+14 local health areas, gets smaller text so that its labels do not overlap.
+A message says so when the text falls below 12 points.
 }
 
 \examples{
@@ -105,8 +84,23 @@ if (requireNamespace("officer", quietly = TRUE) &&
   both <- subset(trends, area \%in\% c("Island Health", "British Columbia"))
   latest <- subset(trends, period == 2024 & area_level != "LHA")
 
-  figures <- list(
-    islh_trend_plot(both, title = "Island Health stays above BC"),
+  slides <- list(
+    islh_slide(
+      islh_trend_plot(both, y_title = "Rate per 100,000"),
+      title = "Island Health stays above the provincial rate",
+      message = "The gap has not closed in ten years.",
+      callout = islh_stat_callout(
+        534.4,
+        reference = 448.4,
+        direction = "higher",
+        label = "Island Health, 2024",
+        reference_label = "BC",
+        unit = "per 100,000"
+      ),
+      section = "Population health overview",
+      notes = c("Rates dipped in 2020 and 2021.", "Source: simulated data."),
+      alt = "Two lines, 2015 to 2024. Island Health is above BC every year."
+    ),
     islh_bar_compare(latest, title = "Central Island is highest")
   )
 
@@ -116,12 +110,8 @@ if (requireNamespace("officer", quietly = TRUE) &&
   path <- tempfile(fileext = ".pptx")
   islh_pptx_deck(
     path,
-    figures,
+    slides,
     template = template,
-    alt = c(
-      "Two lines from 2015 to 2024. Island Health is above BC every year.",
-      "Bars of 2024 rates. Central Island is highest and BC is lowest."
-    ),
     deck_title = "Rates in Island Health"
   )
   unlink(path)

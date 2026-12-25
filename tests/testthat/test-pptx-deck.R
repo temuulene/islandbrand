@@ -33,6 +33,44 @@ slide_xml <- function(path, i) {
   )
 }
 
+tile <- function(label = "Island Health") {
+  islh_stat_callout(
+    534.4,
+    reference = 448.4,
+    direction = "higher",
+    label = label,
+    reference_label = "BC",
+    unit = "per 100,000"
+  )
+}
+
+# Builds a deck of one slide and returns what is on it.
+build_slide <- function(..., path = withr::local_tempfile(fileext = ".pptx")) {
+  islh_pptx_deck(
+    path,
+    islh_slide(...),
+    template = blank_template(),
+    overwrite = TRUE
+  )
+  slides_of(path)[[1]]
+}
+
+# Whether any two boxes on a slide overlap, or one runs off it.
+expect_tidy <- function(slide, width = 10, height = 7.5) {
+  right <- slide$offx + slide$cx
+  bottom <- slide$offy + slide$cy
+  expect_true(all(slide$offx >= 0 & slide$offy >= 0))
+  expect_true(all(right <= width & bottom <= height))
+  for (i in seq_len(nrow(slide) - 1L)) {
+    j <- seq(i + 1L, nrow(slide))
+    apart <- right[i] <= slide$offx[j] + 0.01 |
+      right[j] <= slide$offx[i] + 0.01 |
+      bottom[i] <= slide$offy[j] + 0.01 |
+      bottom[j] <= slide$offy[i] + 0.01
+    expect_true(all(apart))
+  }
+}
+
 test_that("a deck has one slide per figure, with its title moved onto it", {
   skip_if_no_deck()
   path <- withr::local_tempfile(fileext = ".pptx")
@@ -83,14 +121,15 @@ test_that("titles, alternative text and notes reach their own slides", {
   islh_pptx_deck(
     path,
     list(
-      titled("First"),
-      titled("Second", alt = "From the plot"),
+      islh_slide(titled("First"), alt = "A \"rising\" line"),
+      islh_slide(
+        titled("Second", alt = "From the plot"),
+        title = "Better & <shorter>",
+        notes = c("Say this", "Source: simulated")
+      ),
       titled("Third")
     ),
-    template = blank_template(),
-    titles = c(NA, "Better & <shorter>", NA),
-    alt = c("A \"rising\" line", NA, NA),
-    notes = c(NA, "Say this", NA)
+    template = blank_template()
   )
   slides <- slides_of(path)
   expect_equal(slides[[1]]$text[1], "First")
@@ -103,6 +142,139 @@ test_that("titles, alternative text and notes reach their own slides", {
 
   files <- utils::unzip(path, list = TRUE)$Name
   expect_length(grep("notesSlides/notesSlide[0-9]+[.]xml$", files), 1L)
+})
+
+test_that("a callout and a message sit beside the figure", {
+  skip_if_no_deck()
+  path <- withr::local_tempfile(fileext = ".pptx")
+  slide <- build_slide(
+    titled("Rates rose"),
+    message = "The gap has not closed.",
+    callout = tile(),
+    section = "Overview",
+    path = path
+  )
+  expect_tidy(slide)
+  # Title, figure, callout, message, section: the order it is read in.
+  expect_equal(
+    slide$text,
+    c("Rates rose", "", "", "The gap has not closed.", "Overview")
+  )
+  figure <- slide[2, ]
+  callout <- slide[3, ]
+  message <- slide[4, ]
+  expect_gt(callout$offx, figure$offx + figure$cx)
+  expect_equal(callout$offy, figure$offy, tolerance = 0.01)
+  # The tile keeps its preset's shape.
+  expect_equal(callout$cy / callout$cx, 2.5 / 4, tolerance = 0.01)
+  expect_equal(message$offx, callout$offx, tolerance = 0.01)
+  expect_gt(message$offy, callout$offy + callout$cy)
+  expect_match(
+    slide_xml(path, 1),
+    "Island Health: 534.4 per 100,000. 19% higher than BC (448.4).",
+    fixed = TRUE
+  )
+})
+
+test_that("a message alone, and two callouts, also fit beside a figure", {
+  skip_if_no_deck()
+  alone <- build_slide(titled("Rates rose"), message = "The gap is open.")
+  expect_tidy(alone)
+  expect_gt(alone$offx[3], alone$offx[2] + alone$cx[2])
+  # Halfway down the figure.
+  expect_equal(
+    alone$offy[3] + alone$cy[3] / 2,
+    alone$offy[2] + alone$cy[2] / 2,
+    tolerance = 0.01
+  )
+
+  two <- build_slide(
+    titled("Rates rose"),
+    message = "The gap is widest in the north, and has been for years.",
+    callout = list(tile("North Island"), tile("Central Island")),
+    section = "Overview"
+  )
+  expect_equal(nrow(two), 6L)
+  expect_tidy(two)
+})
+
+test_that("two figures sit side by side under their own titles", {
+  skip_if_no_deck()
+  long <- "A much longer title that has to run to a second line here"
+  slide <- build_slide(
+    list(titled("Left"), titled(long)),
+    title = "Both rose",
+    message = "What this means."
+  )
+  expect_tidy(slide)
+  expect_equal(
+    slide$text,
+    c("Both rose", "Left", "", long, "", "What this means.")
+  )
+  figures <- slide[slide$text == "", ]
+  expect_equal(figures$offy[1], figures$offy[2])
+  expect_equal(figures$cx[1], figures$cx[2])
+  # The message runs below both.
+  expect_gt(slide$offy[6], max(figures$offy + figures$cy))
+
+  expect_message(
+    beside <- build_slide(
+      list(titled(NULL), titled(NULL)),
+      title = "Both rose",
+      callout = tile()
+    ),
+    "has little room"
+  )
+  expect_tidy(beside)
+  expect_equal(nrow(beside), 4L)
+  expect_gt(beside$offx[4], beside$offx[3] + beside$cx[3])
+})
+
+test_that("messages share the size that the longest one needs", {
+  skip_if_no_deck()
+  path <- withr::local_tempfile(fileext = ".pptx")
+  sizes <- function(...) {
+    slides <- lapply(c(...), function(message) {
+      islh_slide(titled("Rates rose"), message = message, callout = tile())
+    })
+    islh_pptx_deck(path, slides, template = blank_template(), overwrite = TRUE)
+    vapply(
+      seq_along(slides),
+      function(i) {
+        found <- regmatches(
+          slide_xml(path, i),
+          gregexpr('sz="[0-9]+"', slide_xml(path, i))
+        )[[1]]
+        as.numeric(gsub("[^0-9]", "", utils::tail(found, 1))) / 100
+      },
+      numeric(1)
+    )
+  }
+  expect_equal(sizes("Short."), 28)
+  long <- paste(rep("The gap is still open.", 7), collapse = " ")
+  shared <- sizes("Short.", long)
+  expect_equal(shared[1], shared[2])
+  expect_lt(shared[1], 28)
+  expect_gte(shared[1], 18)
+  expect_warning(sizes(strrep(paste0(long, " "), 4)), "too long for its space")
+})
+
+test_that("islh_slide() checks what it is given", {
+  plot <- titled("Rates rose")
+  expect_s3_class(islh_slide(plot), "islh_slide")
+  expect_equal(islh_slide(plot)$title, "Rates rose")
+  expect_error(islh_slide(titled(NULL)), "no title")
+  expect_error(islh_slide(list(plot, plot)), "two figures needs a")
+  expect_error(islh_slide(list(plot, plot, plot), title = "A"), "two")
+  expect_error(islh_slide(1, title = "A"), "plot")
+  expect_error(islh_slide("none.png", title = "A"), "does not exist")
+  expect_error(islh_slide(tile(), title = "A"), "callout")
+  expect_error(islh_slide(plot, callout = plot), "islh_stat_callout")
+  expect_error(islh_slide(plot, callout = list(tile(), tile(), tile())), "two")
+  expect_error(islh_slide(plot, alt = c("a", "b")), "one string for each")
+  expect_error(islh_slide(plot, notes = 1), "must be text")
+  expect_error(islh_slide(plot, message = 1), "message")
+  expect_message(print(islh_slide(plot, callout = tile())), "1 callout")
 })
 
 test_that("a title slide is added only when asked for", {
@@ -132,9 +304,8 @@ test_that("slides already in the template are left out, and it is unchanged", {
   template <- withr::local_tempfile(fileext = ".pptx")
   islh_pptx_deck(
     template,
-    list(titled("Old one"), titled("Old two")),
-    template = blank_template(),
-    notes = c("Old note", NA)
+    list(islh_slide(titled("Old one"), notes = "Old note"), titled("Old two")),
+    template = blank_template()
   )
   before <- tools::md5sum(template)
   path <- withr::local_tempfile(fileext = ".pptx")
@@ -152,9 +323,8 @@ test_that("a saved PNG is placed at its own size, centred", {
   path <- withr::local_tempfile(fileext = ".pptx")
   islh_pptx_deck(
     path,
-    list(titled("A plot"), figure),
-    template = blank_template(),
-    titles = c(NA, "A saved figure")
+    list(titled("A plot"), islh_slide(figure, title = "A saved figure")),
+    template = blank_template()
   )
   picture <- slides_of(path)[[2]][2, ]
   expect_equal(c(picture$cx, picture$cy), c(3.15, 3.5), tolerance = 0.01)
@@ -164,16 +334,15 @@ test_that("a saved PNG is placed at its own size, centred", {
   expect_warning(
     islh_pptx_deck(
       path,
-      figure,
+      islh_slide(figure, title = "Too tall"),
       template = blank_template(),
-      titles = "Too tall",
       overwrite = TRUE
     ),
-    "Figure 1 was saved at 9.00 by 6.00 inches"
+    "\"Too tall\" was saved at 9.00 by 6.00 inches"
   )
 })
 
-test_that("layouts and frames can be chosen", {
+test_that("a layout can be chosen", {
   skip_if_no_deck()
   path <- withr::local_tempfile(fileext = ".pptx")
   build <- function(...) {
@@ -191,28 +360,21 @@ test_that("layouts and frames can be chosen", {
   expect_gt(picture$cy, 4.5)
   expect_lt(picture$offy + picture$cy, 7.5)
 
-  # Side by side placeholders are one space, unless one is named.
+  # Side by side placeholders are one space.
   expect_equal(build(layout = "Two Content")$cx, 9, tolerance = 0.02)
-  expect_equal(
-    build(layout = "Two Content", frame = "Content Placeholder 2")$cx,
-    4.42,
-    tolerance = 0.02
-  )
   expect_error(build(layout = "Nope"), "no layout called")
   expect_error(build(layout = "Blank"), "has no title")
-  expect_error(build(frame = "Nope"), "No placeholder")
 })
 
 test_that("a long title gets a second line and the figure makes room", {
   skip_if_no_deck()
   path <- withr::local_tempfile(fileext = ".pptx")
-  long <- paste(rep("Rates rose again", 4), collapse = " ")
+  long <- paste(rep("Rates rose again", 6), collapse = " ")
   build <- function(title, ...) {
     islh_pptx_deck(
       path,
       titled(title),
       template = blank_template(),
-      title_size = 40,
       overwrite = TRUE,
       ...
     )
@@ -233,7 +395,7 @@ test_that("a long title gets a second line and the figure makes room", {
     suppressWarnings(build(paste(rep(long, 4), collapse = " "))),
     "no room"
   )
-  expect_match(slide_xml(path, 1), 'sz="4000"', fixed = TRUE)
+  expect_match(slide_xml(path, 1), 'sz="2800"', fixed = TRUE)
 })
 
 test_that("capitals and letter spacing count towards a title's width", {
@@ -246,21 +408,28 @@ test_that("capitals and letter spacing count towards a title's width", {
   expect_equal(.islh_deck_lines("Word", 28, title), 1L)
 })
 
-test_that("a crowded figure gets smaller text, and others keep the usual", {
+test_that("a crowded or narrow figure gets smaller text", {
   box <- list(width = 11.5, height = 5.06)
-  expect_no_message(usual <- .islh_deck_scale(titled("A"), box, 1L))
-  expect_equal(usual, 1.75)
+  scale <- function(plots, boxes) .islh_deck_scale(plots, boxes, 1, "Areas")
+  expect_equal(scale(list(titled("A")), list(box)), 1.75)
+  # A larger slide gets larger text to match.
+  big <- list(width = 17.25, height = 7.6)
+  expect_equal(.islh_deck_scale(list(titled("A")), list(big), 1.5, "A"), 2.62)
+  narrow <- list(width = 5.5, height = 4)
+  expect_lt(scale(list(titled("A"), titled("B")), list(narrow, narrow)), 1.6)
 
   trends <- islh_example_trends()
   areas <- subset(trends, area_level != "HSDA")
   crowded <- islh_trend_plot(areas, layout = "dumbbell", title = "Areas")
-  expect_message(
-    scale <- .islh_deck_scale(.islh_drop_title(crowded), box, 2L),
-    "Figure 2 is crowded"
-  )
-  expect_lt(scale, 1.4)
+  bare <- .islh_drop_title(crowded)
+  expect_no_message(size <- scale(list(bare), list(box)))
+  expect_lt(size, 1.4)
   # At that size the figure has the height it asked for.
-  expect_no_warning(.islh_check_layout_height(crowded, 5.06, scale))
+  expect_no_warning(.islh_check_layout_height(bare, 5.06, size))
+  expect_message(
+    scale(list(bare), list(list(width = 5, height = 3))),
+    "\"Areas\" has little room"
+  )
 })
 
 test_that("problems are reported before anything is drawn or written", {
@@ -268,8 +437,8 @@ test_that("problems are reported before anything is drawn or written", {
   path <- withr::local_tempfile(fileext = ".pptx")
   template <- blank_template()
   plot <- titled("Rates rose")
-  deck <- function(filename = path, figures = plot, ...) {
-    islh_pptx_deck(filename, figures, template = template, ...)
+  deck <- function(filename = path, slides = plot, ...) {
+    islh_pptx_deck(filename, slides, template = template, ...)
   }
 
   expect_error(deck("deck.ppt"), "must end in")
@@ -282,16 +451,9 @@ test_that("problems are reported before anything is drawn or written", {
     islh_pptx_deck(path, plot, template = "template.docx"),
     ".potx"
   )
-  expect_error(deck(figures = list()), "list of plots")
-  expect_error(deck(figures = list(plot, 1)), "Figure 2 is not a plot")
-  expect_error(deck(figures = list(plot, "none.png")), "does not exist")
-  expect_error(
-    deck(figures = list(plot, titled(NULL), titled(NULL))),
-    "Figures 2 and 3 have no title"
-  )
-  expect_error(deck(figures = titled(NULL)), "Figure 1 has no title")
-  expect_error(deck(titles = c("One", "Two")), "one string for each figure")
-  expect_error(deck(alt = 1), "one string for each figure")
+  expect_error(deck(slides = list()), "list of slides")
+  expect_error(deck(slides = list(plot, 1)), "Item 2 .* is not a slide")
+  expect_error(deck(slides = list(plot, titled(NULL))), "Item 2")
   expect_error(deck(deck_subtitle = "Alone"), "deck_title")
   expect_error(deck(text_scale = 9), "text_scale")
   expect_false(file.exists(path))
@@ -319,17 +481,17 @@ test_that("an existing deck and the template are safe", {
       template = blank_template(),
       overwrite = TRUE
     ),
-    "Figure 2 could not be drawn"
+    "slide \"Rates rose\" could not be drawn"
   )
   expect_identical(tools::md5sum(path), before)
 })
 
-test_that("a warning while drawing names the figure", {
+test_that("a warning while drawing names the slide", {
   skip_if_no_deck()
   path <- withr::local_tempfile(fileext = ".pptx")
   gap <- titled("Gap") + ggplot2::geom_point(ggplot2::aes(y = c(1, NA, 3)))
   expect_warning(
     islh_pptx_deck(path, list(titled("A"), gap), template = blank_template()),
-    "Drawing figure 2"
+    "Drawing slide \"Gap\""
   )
 })

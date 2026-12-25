@@ -341,7 +341,7 @@ islh_stat_callout <- function(
         colour = NA
       )
   }
-  plot +
+  plot <- plot +
     ggplot2::coord_cartesian(
       xlim = c(0, 1),
       ylim = c(0, 1),
@@ -355,7 +355,21 @@ islh_stat_callout <- function(
         colour = NA
       ),
       plot.margin = ggplot2::margin(8, 10, 8, 10)
-    )
+    ) +
+    ggplot2::labs(alt = .islh_callout_alt(label, write(value), unit, note))
+  # islh_slide() puts tiles beside a figure, so it has to tell them apart.
+  attr(plot, "islh_callout") <- TRUE
+  plot
+}
+
+# What the tile says, as one line for screen readers.
+.islh_callout_alt <- function(label, value, unit, note) {
+  number <- paste(c(value, unit), collapse = " ")
+  text <- paste(c(label, number), collapse = ": ")
+  if (!is.null(note)) {
+    text <- paste0(text, ". ", gsub("\n", " ", note, fixed = TRUE))
+  }
+  paste0(text, ".")
 }
 
 # Proportional vertical positions in [0.06, 0.94] so callout elements scale
