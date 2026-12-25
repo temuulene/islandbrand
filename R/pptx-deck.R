@@ -1315,14 +1315,6 @@ islh_pptx_deck <- function(
   lines
 }
 
-# Text that is safe inside a slide's XML.
-.islh_deck_escape <- function(x) {
-  x <- gsub("&", "&amp;", x, fixed = TRUE)
-  x <- gsub("<", "&lt;", x, fixed = TRUE)
-  x <- gsub(">", "&gt;", x, fixed = TRUE)
-  gsub("\"", "&quot;", x, fixed = TRUE)
-}
-
 # A stretch of text in one size and colour. A `field` is the slide's own
 # number, which PowerPoint keeps up to date when slides move.
 .islh_deck_run <- function(
@@ -1360,7 +1352,7 @@ islh_pptx_deck <- function(
       )
     },
     "</a:rPr><a:t>",
-    .islh_deck_escape(text),
+    .islh_escape_xml(text),
     "</a:t></",
     tag,
     ">"
@@ -1478,7 +1470,7 @@ islh_pptx_deck <- function(
     'officeDocument/2006/relationships" xmlns:p="',
     schema,
     'presentationml/2006/main"><p:nvSpPr><p:cNvPr id="0" name="',
-    .islh_deck_escape(label),
+    .islh_escape_xml(label),
     '"/>',
     kind,
     "<p:nvPr>",

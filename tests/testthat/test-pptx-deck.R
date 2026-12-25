@@ -573,3 +573,19 @@ test_that("a warning while drawing names the slide", {
     "Drawing slide \"Gap\""
   )
 })
+
+test_that("alternative text is escaped once, whatever the officer version", {
+  text <- "Ages <20 & \"other\""
+  old <- .islh_officer_alt(text, package_version("0.7.6"))
+  expect_equal(old, "Ages &lt;20 &amp; &quot;other&quot;")
+  expect_equal(.islh_officer_alt(text, package_version("0.7.9")), text)
+
+  skip_if_no_deck()
+  path <- withr::local_tempfile(fileext = ".pptx")
+  islh_pptx_deck(path, titled("Heart & lung, ages <20"), blank_template())
+  expect_match(
+    slide_xml(path, 1),
+    'descr="Heart &amp; lung, ages &lt;20"',
+    fixed = TRUE
+  )
+})

@@ -12,6 +12,8 @@
   shows "19%" over "higher than BC". It also writes alternative text.
 * `islh_trend_plot()` leaves a little more space between a line's last point and
   its label.
+* `islh_pptx_place()` accepts `&`, `<` and quotation marks in `alt` with every
+  version of officer. Versions before 0.7.9 stopped with an error.
 * `islh_bar_compare()` no longer cuts off the longest bar's label on a narrow
   figure.
 * `islh_save_plot()` warns when a crowded figure is saved too short, and says
