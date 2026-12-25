@@ -24,46 +24,51 @@ islh_stack_bars(
 )
 }
 \arguments{
-\item{data}{A data frame with one row per bar and category, and per facet
-if there is one.}
+\item{data}{A data frame with one row for each category in each bar. With
+\code{facet}, that is one row for each category in each bar of each panel.}
 
-\item{x}{Bar column, such as a year or an area. Bars are drawn in
-factor-level or sorted order.}
+\item{x}{Bar column, such as a year or an area. Bars are drawn in sorted
+order. For another order, make the column a factor with its \code{levels} in
+the order you want.}
 
 \item{value}{Count column. A category with no row for a bar counts as zero.}
 
-\item{fill}{Category column. At most 4 categories. The first one, in
-factor-level order or the order of the data, sits at the base.}
+\item{fill}{Category column. At most 4 categories. The first one in the data
+sits at the base. If the column is a factor, the first level does.}
 
-\item{facet}{Optional column for small multiples, such as a year.}
+\item{facet}{Optional column that splits the figure into panels, such as a
+year.}
 
 \item{totals}{Write the total at the end of each bar.}
 
 \item{labels}{Write the count inside each segment, in white or Grey 10,
 whichever reads better.}
 
-\item{min_label}{Smallest segment to label, as a share of the longest bar,
-from 0 to 1. Counts in smaller segments would not fit. The default is
-0.08, or 0.12 across, where a number needs more room.}
+\item{min_label}{Smallest segment that gets a number, as a share of the
+longest bar. With 0.08, the default for upright bars, a segment under 8\% of
+the longest bar is left without one, because it would not fit. The default
+is 0.12 when \code{horizontal = TRUE}. Use 0 to write every number.}
 
-\item{colours}{Colours for the categories, such as from \code{\link[=islh_hex]{islh_hex()}}. Name
-them, as in \code{c("Virtual" = islh_hex("thistle", 60))}, so that a category
-keeps its colour in every figure. The default is Blue 35, Thistle 60,
-Fern 40 and Cedar 60, in that order.}
+\item{colours}{Colours for the categories, one for each, from \code{\link[=islh_hex]{islh_hex()}}.
+Name them, as in
+\code{c("In person" = islh_hex("blue", 35), "Virtual" = islh_hex("fern", 40))},
+so that a category keeps its colour in every figure. The default is Blue
+35, Thistle 60, Fern 40 and Cedar 60, in that order.}
 
-\item{horizontal}{Draw bars across, which leaves room for long area names.}
+\item{horizontal}{Use \code{TRUE} to draw the bars from left to right, which
+leaves room for long area names.}
 
 \item{title, subtitle, caption}{Plot labels. On a slide, make the title the
 takeaway.}
 
-\item{x_title}{Title for the bar axis. Left out by default.}
+\item{x_title}{Title for the axis that names the bars. Left out by default.}
 
-\item{value_title}{Title for the value axis. Left out by default.}
+\item{value_title}{Title for the axis of counts. Left out by default.}
 
 \item{base_size}{Base font size in points, as for \code{\link[=theme_islh]{theme_islh()}}.}
 }
 \value{
-A ggplot object.
+A ggplot object. You can add to it with \code{+}.
 }
 \description{
 Shows how many there were and how each total splits, such as visits by type
@@ -76,10 +81,10 @@ Readers can compare the totals and the segments at the base, because each
 starts from the same line. The segments between are hard to compare, so put
 the category that matters most first, and keep to four or fewer.
 
-A bar with a missing count, such as a suppressed one, has no total written,
-because the sum of the other segments would be too low. A message names the
-bars. The rest of the bar is still drawn. If a small count is suppressed,
-check that readers cannot work it out from a total given elsewhere.
+If you suppress a small count, set it to \code{NA}. That bar then has no total,
+because the sum of the other segments would be too low, and a message names
+it. The rest of the bar is still drawn. Check that readers cannot work out
+the suppressed count from a total given elsewhere.
 }
 \examples{
 \dontshow{.islh_example_font <- get0("font", getFromNamespace(".islh_state", "islandbrand"), inherits = FALSE)

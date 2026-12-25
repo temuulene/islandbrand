@@ -319,11 +319,20 @@ islh_stack_bars(visits, title = "Virtual visits drove most of the growth")
 ```
 
 The first category sits at the base, where readers can compare it from bar to
-bar, so put the one that matters most first. To set the order, make the column
-a factor. The function takes up to four categories.
+bar, so put the one that matters most first. To change the order, make the
+column a factor. This puts virtual visits at the base:
 
-Suppress small counts before you plot. Set a suppressed count to `NA`, and the
-function leaves out that bar's total. The other bars keep theirs.
+```{r stacked-order, fig.alt="The same stacked bars with virtual visits at the base, which makes their growth from 58 to 248 easy to see. In-person visits sit on top. The totals are the same."}
+visits$category <- factor(visits$category, levels = c("Virtual", "In person"))
+islh_stack_bars(visits, title = "Virtual visits drove most of the growth")
+```
+
+The function takes up to four categories.
+
+Suppress small counts before you plot, by setting them to `NA`.
+`islh_stack_bars()` then leaves out that bar's total, and `islh_share_bars()`
+leaves out the whole bar, because its shares cannot be known. If a category had
+no cases, use 0 instead of `NA`.
 
 ## Numbers and callouts
 

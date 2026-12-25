@@ -838,14 +838,15 @@ islh_share_bars <- function(
     if (all(is.na(df$.share))) {
       .islh_abort(c(
         "No bar has all of its counts, so there are no shares to draw.",
-        i = "Combine or remove the categories with missing values in
-             {.field {value_name}}."
+        i = "Fill in the missing values in {.field {value_name}}, or combine
+             categories before you suppress small counts."
       ))
     }
     gaps <- unique(as.character(sort(df$.x[is.na(df$.value)])))
     .islh_inform(c(
-      "i" = "No bar is drawn for {.val {gaps}}, because a value is missing and
-             the shares cannot be known."
+      "i" = "No bar is drawn for {.val {gaps}}, because a value is missing in
+             column {.field {value_name}} and its shares cannot be known.",
+      " " = "If a category had no cases, use 0 instead of {.code NA}."
     ))
   }
 
@@ -926,32 +927,40 @@ islh_share_bars <- function(
 #' starts from the same line. The segments between are hard to compare, so put
 #' the category that matters most first, and keep to four or fewer.
 #'
-#' A bar with a missing count, such as a suppressed one, has no total written,
-#' because the sum of the other segments would be too low. A message names the
-#' bars. The rest of the bar is still drawn. If a small count is suppressed,
-#' check that readers cannot work it out from a total given elsewhere.
+#' If you suppress a small count, set it to `NA`. That bar then has no total,
+#' because the sum of the other segments would be too low, and a message names
+#' it. The rest of the bar is still drawn. Check that readers cannot work out
+#' the suppressed count from a total given elsewhere.
 #'
-#' @param data A data frame with one row per bar and category, and per facet
-#'   if there is one.
-#' @param x Bar column, such as a year or an area. Bars are drawn in
-#'   factor-level or sorted order.
+#' @param data A data frame with one row for each category in each bar. With
+#'   `facet`, that is one row for each category in each bar of each panel.
+#' @param x Bar column, such as a year or an area. Bars are drawn in sorted
+#'   order. For another order, make the column a factor with its `levels` in
+#'   the order you want.
 #' @param value Count column. A category with no row for a bar counts as zero.
-#' @param fill Category column. At most 4 categories. The first one, in
-#'   factor-level order or the order of the data, sits at the base.
+#' @param fill Category column. At most 4 categories. The first one in the data
+#'   sits at the base. If the column is a factor, the first level does.
 #' @param totals Write the total at the end of each bar.
 #' @param labels Write the count inside each segment, in white or Grey 10,
 #'   whichever reads better.
-#' @param min_label Smallest segment to label, as a share of the longest bar,
-#'   from 0 to 1. Counts in smaller segments would not fit. The default is
-#'   0.08, or 0.12 across, where a number needs more room.
-#' @param colours Colours for the categories, such as from [islh_hex()]. Name
-#'   them, as in `c("Virtual" = islh_hex("thistle", 60))`, so that a category
-#'   keeps its colour in every figure. The default is Blue 35, Thistle 60,
-#'   Fern 40 and Cedar 60, in that order.
+#' @param min_label Smallest segment that gets a number, as a share of the
+#'   longest bar. With 0.08, the default for upright bars, a segment under 8% of
+#'   the longest bar is left without one, because it would not fit. The default
+#'   is 0.12 when `horizontal = TRUE`. Use 0 to write every number.
+#' @param colours Colours for the categories, one for each, from [islh_hex()].
+#'   Name them, as in
+#'   `c("In person" = islh_hex("blue", 35), "Virtual" = islh_hex("fern", 40))`,
+#'   so that a category keeps its colour in every figure. The default is Blue
+#'   35, Thistle 60, Fern 40 and Cedar 60, in that order.
+#' @param horizontal Use `TRUE` to draw the bars from left to right, which
+#'   leaves room for long area names.
+#' @param facet Optional column that splits the figure into panels, such as a
+#'   year.
 #' @inheritParams islh_bar_compare
-#' @param x_title Title for the bar axis. Left out by default.
+#' @param x_title Title for the axis that names the bars. Left out by default.
+#' @param value_title Title for the axis of counts. Left out by default.
 #'
-#' @return A ggplot object.
+#' @return A ggplot object. You can add to it with `+`.
 #'
 #' @seealso [islh_share_bars()] for shares, and [islh_bar_compare()] for one
 #'   value per bar.
@@ -1068,7 +1077,8 @@ islh_stack_bars <- function(
     gaps <- unique(as.character(sort(bars$.x[bars$.missing])))
     .islh_inform(c(
       "i" = "No total is written for {.val {gaps}}, because a count is
-             missing."
+             missing in column {.field {value_name}}.",
+      " " = "If a category had no cases, use 0 instead of {.code NA}."
     ))
   }
   bars$.label <- ifelse(
@@ -1185,7 +1195,8 @@ islh_stack_bars <- function(
     .islh_abort(
       c(
         "{.arg colours} must be colours, such as {.val #00558C}.",
-        i = "Pick them with {.fn islh_hex}."
+        i = "Pick them with {.fn islh_hex}, as in
+             {.code islh_hex(\"blue\", 35)}."
       ),
       call = call
     )
@@ -1194,7 +1205,10 @@ islh_stack_bars <- function(
     absent <- setdiff(levels, names(colours))
     if (length(absent) > 0L) {
       .islh_abort(
-        "{.arg colours} has no colour named {.val {absent}}.",
+        c(
+          "{.arg colours} has no colour named {.val {absent}}.",
+          i = "The names must match the categories in the data exactly."
+        ),
         call = call
       )
     }
