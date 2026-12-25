@@ -1,5 +1,6 @@
 # Shared parts of the slide figures: islh_trend_plot(), islh_bar_compare(),
-# islh_age_sex_bars(), islh_season_plot() and islh_share_bars().
+# islh_age_sex_bars(), islh_season_plot(), islh_share_bars() and
+# islh_stack_bars().
 #
 # Each takes one long table and returns an ordinary ggplot, so people can add
 # layers. What they share lives here: how values are formatted, which colour
@@ -177,6 +178,19 @@
   )
 }
 
+# White or Grey 10, whichever contrasts more with each fill, for text drawn
+# inside a bar. Keeps the names of `fills`.
+.islh_text_on <- function(fills) {
+  white <- islh_brand("white")
+  dark <- islh_hex("grey", 10)
+  text <- ifelse(
+    .islh_contrast_ratio(white, fills) >= .islh_contrast_ratio(dark, fills),
+    white,
+    dark
+  )
+  stats::setNames(text, names(fills))
+}
+
 # Rows with a value but no neighbour to join it to: a value between two
 # suppressed ones, or a group's only value. A line needs two points, so these
 # would be missing from the figure with nothing to say so.
@@ -279,6 +293,14 @@
 .islh_check_label <- function(x, arg, call = rlang::caller_env()) {
   if (!is.null(x) && (!is.character(x) || length(x) != 1L || is.na(x))) {
     .islh_abort("{.arg {arg}} must be one string or NULL.", call = call)
+  }
+  x
+}
+
+# One share from 0 to 1, such as the smallest segment to label.
+.islh_check_share <- function(x, arg, call = rlang::caller_env()) {
+  if (!is.numeric(x) || length(x) != 1L || is.na(x) || x < 0 || x > 1) {
+    .islh_abort("{.arg {arg}} must be one share from 0 to 1.", call = call)
   }
   x
 }

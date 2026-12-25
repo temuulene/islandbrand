@@ -1,19 +1,6 @@
 # Regression tests for the review of the slide figures. Each test names the
 # behaviour it protects.
 
-local_font_off <- function(env = parent.frame()) {
-  old <- get0("font", .islh_state, inherits = FALSE)
-  assign("font", "", envir = .islh_state)
-  withr::defer(
-    if (is.null(old)) {
-      rm("font", envir = .islh_state)
-    } else {
-      assign("font", old, envir = .islh_state)
-    },
-    envir = env
-  )
-}
-
 layer_of <- function(plot, geom) {
   which(vapply(
     plot$layers,
