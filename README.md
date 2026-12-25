@@ -52,33 +52,26 @@ remotes::install_github(
   c("temuulene/islandepi", "temuulene/islandbrand"),
   type = "binary", upgrade = "always", build = FALSE
 )
-```
-
-If GitHub answers "API rate limit exceeded", many people on the same network
-have installed within the hour. Wait an hour, or use a release file below.
-
-### A specific version, or no access to GitHub
-
-To install a version your team has approved, add its tag from the
-[Releases page](https://github.com/temuulene/islandbrand/releases) to the
-name, such as `"temuulene/islandbrand@vX.Y.Z"`.
-
-Without GitHub access, get the Windows `.zip` for the approved version from
-the maintainer or the Releases page. Install the packages `islandbrand` is
-built on first, then the file:
-
-```r
-install.packages(
-  c("cli", "ggplot2", "rlang", "scales", "systemfonts"),
-  type = "binary"
-)
-install.packages("path/to/islandbrand_x.y.z.zip", repos = NULL)
 islandbrand::islh_install_deps("html")   # or "docx", or "both"
 ```
 
-PHASE staff can instead use `install-phase.R` from the paired
-[islandepi release](https://github.com/temuulene/islandepi/releases), which
-also checks the version and confirms the package loads.
+If GitHub answers "API rate limit exceeded", many people on the same network
+have installed within the hour. Wait an hour, then run the commands again.
+
+Install with `remotes`, as shown here, rather than `pak`: Island Health laptops
+block the program `pak` uses to unpack files.
+
+### A specific version
+
+To install a version your team has approved, add its tag from the
+[Releases page](https://github.com/temuulene/islandbrand/releases) to the name:
+
+```r
+remotes::install_github(
+  "temuulene/islandbrand@v0.2.0",
+  type = "binary", upgrade = "always", build = FALSE
+)
+```
 
 Record both package versions and `sessionInfo()` with each report. To render
 Quarto reports, install Quarto separately.
