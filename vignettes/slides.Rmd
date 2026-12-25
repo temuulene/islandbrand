@@ -304,6 +304,27 @@ cases <- data.frame(
 islh_share_bars(cases, title = "A growing share of cases are confirmed")
 ```
 
+## Stacked counts
+
+Shares hide how many there were. When readers need the totals too, use
+`islh_stack_bars()`:
+
+```{r stacked-counts, fig.alt="Stacked bars of simulated clinic visits for 2022 to 2025. In-person visits, in blue at the base, stay near 400. Virtual visits, in thistle on top, grow from 58 to 248. Totals above the bars rise from 470 to 494, 576 and 668."}
+visits <- data.frame(
+  period = rep(2022:2025, each = 2),
+  category = rep(c("In person", "Virtual"), times = 4),
+  value = c(412, 58, 398, 96, 405, 171, 420, 248)
+)
+islh_stack_bars(visits, title = "Virtual visits drove most of the growth")
+```
+
+The first category sits at the base, where readers can compare it from bar to
+bar, so put the one that matters most first. To set the order, make the column
+a factor. The function takes up to four categories.
+
+Suppress small counts before you plot. Set a suppressed count to `NA`, and the
+function leaves out that bar's total. The other bars keep theirs.
+
 ## Numbers and callouts
 
 `islh_label_rate()` and `islh_label_pct()` round every number the same way:

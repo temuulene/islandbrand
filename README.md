@@ -89,7 +89,7 @@ Quarto reports, install Quarto separately.
 |---|---|
 | Routine surveillance or epidemic curve | `islh_epi_curve()` |
 | Trend lines with Island Health and BC, labelled at the ends | `islh_trend_plot()` |
-| Slide bars: by region, by age and sex, seasons, shares | `islh_bar_compare()`, `islh_age_sex_bars()`, `islh_season_plot()`, `islh_share_bars()` |
+| Slide bars: by region, by age and sex, seasons, shares, stacked counts | `islh_bar_compare()`, `islh_age_sex_bars()`, `islh_season_plot()`, `islh_share_bars()`, `islh_stack_bars()` |
 | Big-number callout tile | `islh_stat_callout()` |
 | Round rates and percentages the same way everywhere | `islh_label_rate()`, `islh_label_pct()` |
 | Save for a report or the PHS deck, and place on a slide | `islh_save_plot()`, `islh_pptx_place()` |

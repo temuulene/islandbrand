@@ -50,7 +50,8 @@ A ggplot object.
 Shows how a whole splits into parts, such as cases by type in each year.
 Values are turned into shares of each bar's total, so counts and
 percentages both work, and each share of at least \code{min_label} is written
-inside its segment in white or Grey 10, whichever reads better.
+inside its segment in white or Grey 10, whichever reads better. To show
+counts and their totals, use \code{\link[=islh_stack_bars]{islh_stack_bars()}}.
 }
 \examples{
 \dontshow{.islh_example_font <- get0("font", getFromNamespace(".islh_state", "islandbrand"), inherits = FALSE)

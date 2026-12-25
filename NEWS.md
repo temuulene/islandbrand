@@ -1,5 +1,9 @@
 # islandbrand (development version)
 
+* New `islh_stack_bars()` stacks counts, with each count inside its segment
+  and the total at the end of the bar. Use it when readers need the totals as
+  well as the split. It takes up to four categories, and leaves out a bar's
+  total when one of its counts is missing.
 * The guides are easier to follow for R users who know no other programming
   language. The "Writing reports" guide no longer prints a table's raw HTML,
   and its figure example is no longer blank. Example chunks now start with
