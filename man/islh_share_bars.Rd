@@ -24,7 +24,8 @@ islh_share_bars(
 
 \item{x}{Bar column, such as a year or an area.}
 
-\item{value}{Value column: counts, or anything that adds up to the whole.}
+\item{value}{Value column: counts, or anything that adds up to the whole.
+A category with no row for a bar counts as zero.}
 
 \item{fill}{Category column. At most 5 categories.}
 
@@ -52,6 +53,11 @@ Values are turned into shares of each bar's total, so counts and
 percentages both work, and each share of at least \code{min_label} is written
 inside its segment in white or Grey 10, whichever reads better. To show
 counts and their totals, use \code{\link[=islh_stack_bars]{islh_stack_bars()}}.
+}
+\details{
+A bar with a missing value, such as a suppressed count, is left out, because
+its whole is unknown and the other shares would be too high. Its place on
+the axis stays and a message names it.
 }
 \examples{
 \dontshow{.islh_example_font <- get0("font", getFromNamespace(".islh_state", "islandbrand"), inherits = FALSE)

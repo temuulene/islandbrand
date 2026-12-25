@@ -728,9 +728,14 @@ islh_season_plot <- function(
 #' inside its segment in white or Grey 10, whichever reads better. To show
 #' counts and their totals, use [islh_stack_bars()].
 #'
+#' A bar with a missing value, such as a suppressed count, is left out, because
+#' its whole is unknown and the other shares would be too high. Its place on
+#' the axis stays and a message names it.
+#'
 #' @param data A data frame with one row per bar and category.
 #' @param x Bar column, such as a year or an area.
 #' @param value Value column: counts, or anything that adds up to the whole.
+#'   A category with no row for a bar counts as zero.
 #' @param fill Category column. At most 5 categories.
 #' @param ordered Colour categories as an ordered scale, light to dark in one
 #'   family, rather than as distinct colours. Use it for ordered categories,
@@ -824,9 +829,25 @@ islh_share_bars <- function(
     df$.x <- factor(df$.x, levels = rev(levels(df$.x)))
   }
 
+  # With a count missing, the whole is unknown and so is every share of it.
+  # The sum is then NA, which leaves the bar out.
   ids <- .islh_group_ids(df, ".x")
-  total <- .islh_group_sums(ifelse(is.na(df$.value), 0, df$.value), ids)[ids]
+  total <- .islh_group_sums(df$.value, ids)[ids]
   df$.share <- ifelse(total > 0, df$.value / total, NA_real_)
+  if (anyNA(df$.value)) {
+    if (all(is.na(df$.share))) {
+      .islh_abort(c(
+        "No bar has all of its counts, so there are no shares to draw.",
+        i = "Combine or remove the categories with missing values in
+             {.field {value_name}}."
+      ))
+    }
+    gaps <- unique(as.character(sort(df$.x[is.na(df$.value)])))
+    .islh_inform(c(
+      "i" = "No bar is drawn for {.val {gaps}}, because a value is missing and
+             the shares cannot be known."
+    ))
+  }
 
   colours <- if (ordered) {
     # The ordinal palette runs dark to light; reversed, the first category
@@ -868,6 +889,7 @@ islh_share_bars <- function(
       family = .islh_font(),
       na.rm = TRUE
     ) +
+    ggplot2::scale_x_discrete(drop = FALSE) +
     ggplot2::scale_fill_manual(values = colours, name = NULL) +
     ggplot2::scale_y_continuous(
       labels = function(b) islh_label_pct(b, digits = 0),

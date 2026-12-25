@@ -102,3 +102,32 @@ test_that("islh_stack_bars() explains data it cannot stack", {
   visits$category[1] <- NA
   expect_error(islh_stack_bars(visits), "category")
 })
+
+test_that("islh_share_bars() leaves out a bar whose whole is unknown", {
+  local_font_off()
+  visits$value[4] <- NA
+  expect_message(plot <- islh_share_bars(visits), "2025")
+  expect_equal(plot$data$.share, c(0.8, 0.2, NA, NA))
+  expect_equal(
+    stats::na.omit(ggplot2::layer_data(plot, 2)$label),
+    c("80%", "20%"),
+    ignore_attr = TRUE
+  )
+  expect_no_warning(built <- ggplot2::ggplot_build(plot))
+  # The year keeps its place on the axis.
+  expect_equal(
+    built$layout$panel_params[[1]]$x$get_labels(),
+    c("2024", "2025")
+  )
+
+  visits$value[2] <- NA
+  expect_error(islh_share_bars(visits), "no shares to draw")
+})
+
+test_that("islh_share_bars() is unchanged when nothing is missing", {
+  local_font_off()
+  expect_no_message(plot <- islh_share_bars(visits))
+  expect_equal(plot$data$.share, c(0.8, 0.2, 1000 / 1040, 40 / 1040))
+  expect_no_message(gap <- islh_share_bars(visits[-4, ]))
+  expect_equal(gap$data$.share, c(0.8, 0.2, 1))
+})
