@@ -63,8 +63,8 @@
         c(
           "The Island Health ordinal palette supports at most
            {if (fill) 7 else 5} categories.",
-          i = "Collapse categories or use facets rather than interpolating
-               colours."
+          i = "Combine some of the classes, or give each group its own panel
+               with {.fn ggplot2::facet_wrap}."
         )
       },
       call = NULL
@@ -136,7 +136,8 @@
     .islh_abort(
       c(
         "{.arg family} must be one colour-family name for lines and points.",
-        i = "A two-colour ramp starts too pale to see on white. Use it with
+        i = "The light end of a colour pair is too pale to see on white. Use a
+             pair with
              {.fn scale_fill_islh_ordinal}."
       ),
       call = call
@@ -146,7 +147,7 @@
     .islh_abort(
       c(
         "{.code family = c({.val {family[[1]]}}, {.val {family[[2]]}})} is not
-         a tested two-colour ramp.",
+         a colour pair this scale offers.",
         i = "Use {.code c(\"fern\", \"blue\")} or
              {.code c(\"cedar\", \"blue\")}. The light colour comes first."
       ),

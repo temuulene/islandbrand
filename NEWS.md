@@ -7,8 +7,8 @@
   otherwise. `target_label` sets the name.
 * `scale_fill_islh_ordinal()` takes up to seven classes when you name two colour
   families. `family = c("fern", "blue")` runs from light fern to dark blue, and
-  `c("cedar", "blue")` from light cedar to dark blue. The order holds in
-  greyscale and for colour-blind readers.
+  `c("cedar", "blue")` from light cedar to dark blue. The order also
+  shows in black and white and for colour-blind readers.
 * The help for the ordinal scales now says that, with one colour family, the
   first level takes the darkest colour. It said the reverse. The colours have
   not changed.

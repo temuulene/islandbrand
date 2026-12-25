@@ -28,6 +28,8 @@ A ggplot2 discrete scale.
 }
 \description{
 For ordered classes, such as severity or an urban to rural classification.
+The column must be a factor with its levels in order, lowest first or highest
+first.
 }
 \section{Six or seven classes}{
 
@@ -35,16 +37,17 @@ For ordered classes, such as severity or an urban to rural classification.
 One colour family covers up to five classes. Combine classes to stay within
 five if you can. When a classification must stay whole, name two families:
 \code{family = c("fern", "blue")} runs from light fern to dark blue, and
-\code{c("cedar", "blue")} from light cedar to dark blue. The steps are fixed and
-at least 10 points of lightness apart, so the order also holds in greyscale
-and for colour-blind readers. Seven classes is the limit.
+\code{c("cedar", "blue")} from light cedar to dark blue. Each class is clearly
+darker than the one before, so the order also shows in a black and white
+print and for colour-blind readers. Seven classes is the limit.
 
 On a map with two families:
 \itemize{
 \item Set \code{na.value = "white"}. The usual greys are as light as one of the
 classes.
-\item Set \code{limits} to every class, in order, when you compare maps. Without it, a
-class missing from one map shifts the colours of the others.
+\item Set \code{limits} to every class, in order, when you compare maps, as in
+\code{limits = levels(map_data$class)}. Without it, a class missing from one map
+shifts the colours of the others.
 }
 }
 

@@ -66,7 +66,10 @@ test_that("ordinal scales refuse colour families that were not tested", {
     "light colour comes",
     class = "islh_error"
   )
-  expect_error(scale_fill_islh_ordinal(family = c("red", "green")), "tested")
+  expect_error(
+    scale_fill_islh_ordinal(family = c("red", "green")),
+    "colour pair"
+  )
   expect_error(scale_fill_islh_ordinal(family = letters[1:3]), "one or two")
   expect_error(scale_fill_islh_ordinal(family = 1), "one or two")
   # Light fern lines would vanish on white.

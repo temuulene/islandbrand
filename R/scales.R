@@ -131,22 +131,25 @@ scale_color_islh_ordinal <- scale_colour_islh_ordinal
 #' Island Health ordinal fill scale
 #'
 #' For ordered classes, such as severity or an urban to rural classification.
+#' The column must be a factor with its levels in order, lowest first or highest
+#' first.
 #'
 #' @section Six or seven classes:
 #'
 #' One colour family covers up to five classes. Combine classes to stay within
 #' five if you can. When a classification must stay whole, name two families:
 #' `family = c("fern", "blue")` runs from light fern to dark blue, and
-#' `c("cedar", "blue")` from light cedar to dark blue. The steps are fixed and
-#' at least 10 points of lightness apart, so the order also holds in greyscale
-#' and for colour-blind readers. Seven classes is the limit.
+#' `c("cedar", "blue")` from light cedar to dark blue. Each class is clearly
+#' darker than the one before, so the order also shows in a black and white
+#' print and for colour-blind readers. Seven classes is the limit.
 #'
 #' On a map with two families:
 #'
 #' * Set `na.value = "white"`. The usual greys are as light as one of the
 #'   classes.
-#' * Set `limits` to every class, in order, when you compare maps. Without it, a
-#'   class missing from one map shifts the colours of the others.
+#' * Set `limits` to every class, in order, when you compare maps, as in
+#'   `limits = levels(map_data$class)`. Without it, a class missing from one map
+#'   shifts the colours of the others.
 #'
 #' @param family One Island Health colour family, such as `"blue"`, for up to
 #'   five classes. Or two, `c("fern", "blue")` or `c("cedar", "blue")`, for up
