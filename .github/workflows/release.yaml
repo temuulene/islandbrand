@@ -1,8 +1,8 @@
 # Builds installable copies of the package on every tag and attaches them to
 # the release, but only once every build has passed its check.
 #
-# Staff who cannot reach GitHub from R install from these instead: the
-# packages islandbrand is built on first, then the .zip. See the README.
+# Staff install from GitHub with remotes::install_github(), which
+# github-install.yaml checks. These files are a tested copy of each release.
 #
 # A tag builds, checks and publishes a release. A manual run does everything
 # except publish: it is a rehearsal, and leaves the built files on the run
@@ -114,15 +114,14 @@ jobs:
             row.names = FALSE
           )
 
-      # Install the binary the way the README tells staff to: an empty
-      # library, the packages islandbrand is built on from CRAN binaries, then
-      # the .zip. Then load it, confirm the vignettes are inside, install the
-      # HTML and Word stacks with islh_install_deps(), and draw a figure and a
-      # table.
+      # Install the binary into an empty library: the packages islandbrand is
+      # built on from CRAN binaries, then the .zip. Then load it, confirm the
+      # vignettes are inside, install the HTML and Word stacks with
+      # islh_install_deps(), and draw a figure and a table.
       #
       # The script goes in a file: Rscript on Windows crashed when it was passed
       # with -e.
-      - name: Clean install by the README route
+      - name: Clean install of the binary
         if: matrix.config.artifact == 'zip'
         shell: bash
         run: |
@@ -134,27 +133,11 @@ jobs:
           .libPaths(c(lib, .libPaths()))
           version <- read.dcf("DESCRIPTION")[1, "Version"]
 
-          # The README command must name every import, or a staff install
-          # cannot load the package.
           imports <- read.dcf("DESCRIPTION", fields = "Imports")[1, 1]
           imports <- trimws(sub("\\(.*", "", strsplit(imports, ",")[[1]]))
           base <- rownames(installed.packages(priority = "base"))
           imports <- sort(setdiff(imports, base))
-          readme <- paste(readLines("README.md"), collapse = "\n")
-          command <- regmatches(
-            readme,
-            regexpr("install\\.packages\\(\\s*c\\([^)]*\\)", readme)
-          )
-          listed <- sort(regmatches(
-            command,
-            gregexpr("(?<=\")[^\",]+(?=\")", command, perl = TRUE)
-          )[[1]])
-          if (!identical(listed, imports)) {
-            stop("README installs ", toString(listed),
-                 " but the imports are ", toString(imports))
-          }
-
-          install.packages(listed, lib = lib, type = "binary")
+          install.packages(imports, lib = lib, type = "binary")
           install.packages(
             Sys.glob("islandbrand_*.zip"),
             lib = lib,

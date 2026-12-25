@@ -20,6 +20,11 @@
   `{r}`, so they run when you copy them into a report. The code in the maps
   guide uses dplyr and real boundaries, and the Git steps use RStudio rather
   than typed commands.
+* Staff install from GitHub with `remotes::install_github()`, and the README
+  and guides now describe only that route. The steps for installing from a
+  `.zip` file are gone.
+* The licence note that reports carry with BC Sans links to the licence text
+  again. The old address no longer exists.
 
 # islandbrand 0.2.0
 
