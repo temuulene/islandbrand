@@ -1,33 +1,40 @@
-# islandbrand (development version)
+# islandbrand 0.3.0
 
-* New `islh_pptx_deck()` and `islh_slide()` build a slide deck in the format of
+This release builds whole slide decks, stacks counts with their totals, marks
+targets on trend figures and colours maps with up to seven ordered classes. It
+also corrects figures of shares made from data with missing values. Use it with
+islandepi 0.2.0 or later.
+
+## Before you update
+
+* Check your `islh_share_bars()` figures. If a bar had a missing value, such as
+  a suppressed count, version 0.2.0 counted it as zero, so the other shares in
+  that bar were too high. The bar is now left out, and a message names it.
+  Redraw any figure of shares made from data with missing or suppressed counts.
+  Figures made from complete data do not change.
+* Scripts written for version 0.2.0 still run. No function or argument was
+  removed or renamed.
+
+## Slide decks
+
+* New `islh_slide()` and `islh_pptx_deck()` build a slide deck in the format of
   the population health status (PHS) update. Each slide has its key message as
   the title, one or two figures, and boxes beside them for number callouts and
   a short message. A footer holds the section name and slide number. Slides can
-  also have alternative text and speaker notes. All the words stay editable in
-  PowerPoint, and `islh_deck_style()` changes the colours, sizes and widths of
-  the whole deck. Every figure is drawn to fit its space in your PowerPoint
-  template, so nothing is stretched.
+  also have alternative text and speaker notes. The titles, callouts, messages
+  and footer stay editable in PowerPoint. Every figure is drawn to fit its space
+  in your PowerPoint template, so nothing is stretched.
+* New `islh_deck_style()` changes the colours, sizes and widths of the whole
+  deck in one place.
 * `islh_stat_callout()` can lead with the comparison: `highlight = "difference"`
   shows "19%" over "higher than BC". It also writes alternative text.
-* `islh_trend_plot()` leaves a little more space between a line's last point and
-  its label.
-* `islh_pptx_place()` accepts `&`, `<` and quotation marks in `alt` with every
-  version of officer. Versions before 0.7.9 stopped with an error.
-* `islh_bar_compare()` no longer cuts off the longest bar's label on a narrow
-  figure.
-* `islh_save_plot()` warns when a crowded figure is saved too short, and says
-  what text size or height would fit. The row layouts of `islh_trend_plot()`
-  with all 14 local health areas printed names over each other at the PHS
-  presets.
+
+## Figures
+
 * New `islh_stack_bars()` stacks counts, with each count inside its segment
   and the total at the end of the bar. Use it when readers need the totals as
   well as the split. It takes up to four categories, and leaves out a bar's
   total when one of its counts is missing.
-* `islh_share_bars()` leaves out a bar when one of its values is missing, and
-  names it in a message. It counted the missing value as zero, so the other
-  shares in that bar were too high. Redraw any figure of shares made from data
-  with missing or suppressed counts.
 * `islh_trend_plot()` marks a target with the new `target` argument: a light
   green band for a range, such as `target = c(-Inf, 450)` for 450 or lower, or a
   dotted line for a single value. It works in every layout. The target is named
@@ -35,27 +42,43 @@
   otherwise. `target_label` sets the name.
 * `scale_fill_islh_ordinal()` takes up to seven classes when you name two colour
   families. `family = c("fern", "blue")` runs from light fern to dark blue, and
-  `c("cedar", "blue")` from light cedar to dark blue. The order also
-  shows in black and white and for colour-blind readers.
+  `c("cedar", "blue")` from light cedar to dark blue. The order also shows in
+  black and white and for colour-blind readers.
+
+## Fixes
+
+* `islh_bar_compare()` no longer cuts off the longest bar's label on a narrow
+  figure.
+* `islh_plotly()` converts every `islh_trend_plot()` line figure. It stopped
+  with "object 'x' not found" when no end label had to move aside.
+* `islh_pptx_place()` accepts `&`, `<` and quotation marks in `alt` with every
+  version of officer. Versions before 0.7.9 stopped with an error.
+* `islh_save_plot()` warns when a crowded figure is saved too short, and says
+  what text size or height would fit. At the PHS presets, the row layouts of
+  `islh_trend_plot()` with all 14 local health areas and a title are too tall,
+  so area names could print over each other.
+* `islh_trend_plot()` leaves a little more space between a line's last point and
+  its label.
 * The help for the ordinal scales now says that, with one colour family, the
   first level takes the darkest colour. It said the reverse. The colours have
   not changed.
-* `islh_plotly()` converts every `islh_trend_plot()` line figure. It stopped
-  with "object 'x' not found" when no end label had to move aside.
+* The licence note that reports carry with BC Sans links to the licence text
+  again. The old address no longer exists.
+
+## Guides and installation
+
 * The guides are easier to follow for R users who know no other programming
   language. The "Writing reports" guide no longer prints a table's raw HTML,
   and its figure example is no longer blank. Example chunks now start with
   `{r}`, so they run when you copy them into a report. The code in the maps
   guide uses dplyr and real boundaries, and the Git steps use RStudio rather
   than typed commands.
-* Staff install from GitHub with `remotes::install_github()`, and the README
-  and guides now describe only that route. The steps for installing from a
-  `.zip` file are gone.
-* The licence note that reports carry with BC Sans links to the licence text
-  again. The old address no longer exists.
 * The maps guide's example for clipping boundaries to the coastline now
   downloads real map files, so you can run it as it is. The old code stopped
   with an error, repeated areas or left the water in with some land files.
+* Staff install from GitHub with `remotes::install_github()`, and the README
+  and guides now describe only that route. The steps for installing from a
+  `.zip` file are gone.
 
 # islandbrand 0.2.0
 
